@@ -31,6 +31,7 @@ model:
   num_classes: 3
 
 training:
+  class_weighting: none
   batch_size: 64
   grad_accum_steps: 2
   learning_rate: 3.0e-4
