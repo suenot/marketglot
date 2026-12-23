@@ -54,7 +54,7 @@ https://s3.warehouse.marketmaker.cc/warehouse-data/{SYMBOL}/orderbook/{exchange}
 ```sh
 # server1: LAN 192.168.28.72 (публичный 89.179.247.80), SSH-порт по LAN — 4242
 rsync -a --exclude="*.part" -e "ssh -p 4242" \
-  root@192.168.28.72:/mnt/second/trender/backtests/data/XRPUSDT/orderbook/bybit/2026-06-05 \
+  <user>@<server>:<data-root>/XRPUSDT/orderbook/bybit/2026-06-05 \
   orderbook_encoder/data/raw/XRPUSDT/bybit/
 ```
 

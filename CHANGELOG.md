@@ -4,6 +4,18 @@ All notable changes to the marketglot research projects are recorded here.
 
 ## Unreleased
 
+## 0.3.3 - 2026-12-24
+
+### Changed
+
+- The Kronos scripts read candles from the folder in `MARKETGLOT_DATA` (default `data`)
+  instead of a folder that existed on one machine only.
+
+### Fixed
+
+- `docs/data_sources.md` no longer names an internal server; `tmp/` with working
+  drafts is ignored by git.
+
 ## 0.3.2 - 2026-12-23
 
 ### Changed
