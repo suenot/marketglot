@@ -5,7 +5,7 @@
 > technical-indicator tokens, and L2 order-book microstructure — and predict
 > short-horizon price direction (**UP / FLAT / DOWN**).
 
-**See it work: [marketglog.marketmaker.cc](https://marketglog.marketmaker.cc)**. How a minute of trading becomes tokens, a game against the network, and what fees do to every strategy.
+**See it work: [marketglot.marketmaker.cc](https://marketglot.marketmaker.cc)**. How a minute of trading becomes tokens, a game against the network, and what fees do to every strategy.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
