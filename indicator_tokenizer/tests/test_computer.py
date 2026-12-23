@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from indicators.computer import IndicatorComputer
+from indicator_tokenizer.indicators.computer import IndicatorComputer
 
 
 @pytest.fixture

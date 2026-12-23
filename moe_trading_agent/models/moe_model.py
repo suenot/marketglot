@@ -3,7 +3,7 @@ from __future__ import annotations
 import torch
 import torch.nn as nn
 
-from models.moe_layer import MoELayer
+from moe_trading_agent.models.moe_layer import MoELayer
 
 
 class MoETransformerBlock(nn.Module):

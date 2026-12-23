@@ -2,8 +2,7 @@ import numpy as np
 import pytest
 import pyarrow as pa
 import pyarrow.parquet as pq
-from pathlib import Path
-from dataset.fusion_dataset import FusionDataset
+from late_fusion_agent.dataset.fusion_dataset import FusionDataset
 
 
 @pytest.fixture
@@ -60,7 +59,7 @@ def test_reuses_train_tokenizers(sample_parquet, monkeypatch):
     fitted = (train.delta_tok, train.vol_tok, train.vb_tok, train.ind_tok, train.comp)
     def fail_fit(*args):
         raise AssertionError("validation must not fit tokenizers")
-    monkeypatch.setattr("dataset.fusion_dataset._fit_all", fail_fit)
+    monkeypatch.setattr("late_fusion_agent.dataset.fusion_dataset._fit_all", fail_fit)
     val = FusionDataset([sample_parquet], seq_len=64, target_horizon=10,
                         tokenizers=fitted)
     assert val.vol_tok is train.vol_tok

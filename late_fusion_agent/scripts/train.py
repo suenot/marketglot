@@ -1,25 +1,14 @@
 """Train full late-fusion pipeline."""
 from __future__ import annotations
-import importlib
-import sys
 from pathlib import Path
-_PROJECT_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(_PROJECT_ROOT))
 
-# Import PriceTransformer from sibling project via importlib to avoid
-# namespace collision with our own models/ package.
-_TFT_PATH = _PROJECT_ROOT.parent / "token_first_transformer" / "models" / "price_transformer.py"
-_spec = importlib.util.spec_from_file_location("price_transformer", str(_TFT_PATH))
-_mod = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_mod)
-PriceTransformer = _mod.PriceTransformer
-
-import yaml
 import torch
 from torch.utils.data import DataLoader
-from dataset.fusion_dataset import FusionDataset
-from training.fusion_trainer import FusionTrainer
-from models.indicator_model import IndicatorModel
+from common.config import load_config
+from late_fusion_agent.dataset.fusion_dataset import FusionDataset
+from late_fusion_agent.training.fusion_trainer import FusionTrainer
+from late_fusion_agent.models.indicator_model import IndicatorModel
+from token_first_transformer.models.price_transformer import PriceTransformer
 
 
 def collate_fn(batch):
@@ -38,8 +27,7 @@ def main():
     p.add_argument("--config", default="configs/default.yaml")
     args = p.parse_args()
 
-    with open(args.config) as f:
-        cfg = yaml.safe_load(f)
+    cfg = load_config(args.config)
 
     data_dir = Path(cfg["data"]["data_dir"])
     klines = data_dir / cfg["data"]["symbol"] / "klines_1m"

@@ -3,9 +3,10 @@ import random
 import numpy as np
 import torch
 import pytest
-from training.trainer import Trainer, ResumableRandomSampler, compute_class_weights
-from models.price_transformer import PriceTransformer
-from scripts.train import seed_all
+from common.training import compute_class_weights
+from token_first_transformer.training.trainer import Trainer, ResumableRandomSampler
+from token_first_transformer.models.price_transformer import PriceTransformer
+from token_first_transformer.scripts.train import seed_all
 
 
 def _make_model():

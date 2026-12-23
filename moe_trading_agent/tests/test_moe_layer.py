@@ -1,6 +1,6 @@
 """Tests for MoELayer module."""
 import torch
-from models.moe_layer import MoELayer
+from moe_trading_agent.models.moe_layer import MoELayer
 
 
 def test_output_shape():

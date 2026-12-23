@@ -9,12 +9,9 @@ import torch
 import yaml
 from torch.utils.data import DataLoader, Subset
 
-# Add project root to path
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from dataset.moe_dataset import MoEDataset
-from models.moe_model import MoETradingModel
-from training.trainer import Trainer
+from moe_trading_agent.dataset.moe_dataset import MoEDataset
+from moe_trading_agent.models.moe_model import MoETradingModel
+from moe_trading_agent.training.trainer import Trainer
 
 
 def load_config(config_path: str) -> dict:

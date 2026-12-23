@@ -45,18 +45,8 @@ tests/            # unit tests for computer and tokenizer
 
 ## Quickstart
 
-Install (uv):
-
-```bash
-uv venv && uv pip install -e ".[dev]"
-```
-
-Or venv + pip:
-
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-```
+Install once from the repository root ([how](../README.md#quickstart)). The commands
+below run from this folder.
 
 Run tests:
 
@@ -72,8 +62,8 @@ python scripts/fit.py --config configs/default.yaml   # writes boundaries/*.npy
 
 ```python
 from pathlib import Path
-from indicators.computer import IndicatorComputer
-from indicators.tokenizer import IndicatorTokenizer
+from indicator_tokenizer.indicators.computer import IndicatorComputer
+from indicator_tokenizer.indicators.tokenizer import IndicatorTokenizer
 
 indicators = IndicatorComputer().compute_all(ohlcv)   # ohlcv: dict of open/high/low/close/volume arrays
 tok = IndicatorTokenizer()
@@ -81,10 +71,10 @@ tok.load(Path("boundaries"))                          # load fitted boundaries
 tokens = tok.encode(indicators)                       # dict[str, np.ndarray] of int tokens
 ```
 
-`scripts/fit.py` expects 1-minute klines parquet files under `<data_dir>/<symbol>/klines_1m/` (see `configs/default.yaml`); paths point at a sibling `w_trender` data directory and may need adjusting for your setup.
+`scripts/fit.py` reads one-minute candles from `<data>/<symbol>/klines_1m/`, where `<data>` is `MARKETGLOT_DATA` (default `<repo>/data`). `python -m common.download_klines` fills it.
 
 ## Status
 
-Code complete, 15 tests pass, boundaries fitted on ~29 months of data (~1.26M values per indicator).
+Code complete, boundaries fitted on ~29 months of data (~1.26M values per indicator).
 
 Part of the [marketglot](../README.md) monorepo.

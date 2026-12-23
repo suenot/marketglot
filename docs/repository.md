@@ -2,13 +2,17 @@
 
 ## Назначение
 
-`marketglot` — набор **изолированных Python-проектов** (каждый в своей папке) для обучения классификаторов движения цены (UP / FLAT / DOWN) и вспомогательных токенизаторов индикаторов. Общий источник данных по умолчанию описан в [projects.md](../projects.md) (парquet с `w_trender` и т.п.); в Colab-ноутбуках по умолчанию используется **синтетика**, чтобы прогон был «из коробки».
+`marketglot` - один Python-пакет с исследовательскими проектами: каждый проект лежит в своей папке, общий код в `common/`. Проекты обучают классификаторы движения цены (UP / FLAT / DOWN) и готовят токенизаторы индикаторов. Данные описаны в [data_sources.md](data_sources.md); Colab-ноутбуки по умолчанию работают на синтетике.
+
+Установка одна на весь репозиторий, из корня: `uv venv && uv pip install -e ".[dev]"`, проверка: `pytest`. Импорты пишутся полным именем: `from token_first_transformer.models.price_transformer import PriceTransformer`.
 
 ## Структура верхнего уровня
 
 | Путь | Назначение |
 |------|------------|
 | `<project_name>/` | Код, конфиги, тесты, **Colab-ноутбук** `<project_name>.ipynb` |
+| `common/` | Общий код: путь к данным, загрузка свечей, выбор устройства, веса классов, бэктест |
+| `pyproject.toml` | Зависимости, версия и настройка тестов для всех проектов |
 | `docs/` | Документация (этот раздел) и черновые планы/спеки |
 | `tasks/` | Скрипты генерации Colab, смоук-тесты, заметки по задачам |
 | `projects.md` | Краткое резюме всех направлений и таблица статусов |
@@ -27,20 +31,21 @@
 Данные ордербука — через прод warehouse API / CryptoHFTData, см. [data_sources.md](data_sources.md).
 **Не начаты:** `diffusion_orderbook`, `transformer_diffusion_fusion` (блокер по данным снят, см. [projects.md](../projects.md)).
 
-## Граф идейных зависимостей (исходный код)
-
-Исходники `late_fusion` и `multimodal` опираются на **идеи** `token_first_transformer` и `indicator_tokenizer` (ретушь и импорты), но **Colab-ноутбуки не требуют** предварительного запуска друг друга: всё встроено.
+## Зависимости между проектами
 
 ```text
-token_first_transformer ──┐
-                          ├── multimodal_encoder ── moe_trading_agent
-indicator_tokenizer ──────┘
-                          ├── late_fusion_agent
+common <- token_first_transformer <- indicator_tokenizer <- late_fusion_agent
+                                                         <- multimodal_encoder
+                                                         <- moe_trading_agent
+common <- orderbook_encoder
+kronos_baseline (внешняя модель Kronos)
 ```
+
+Стрелка показывает, чей код импортируется. `indicator_tokenizer` берет из первого проекта `BucketTokenizer`. Colab-ноутбуки от этого не зависят: код в них вставлен копией.
 
 ## Конвенции
 
-- **Данные:** `YYYY-MM.parquet`, путь `.../<SYMBOL>/klines_1m/`.
+- **Данные:** `<MARKETGLOT_DATA>/<SYMBOL>/klines_1m/YYYY-MM.parquet`.
 - **Стек:** PyTorch, Python ≥ 3.11 (локально; в Colab — версия среды Google).
 - **Конфиги:** YAML в репо; в Colab — inline `CFG` / `MODEL_CFG` в ячейке конфигурации.
 

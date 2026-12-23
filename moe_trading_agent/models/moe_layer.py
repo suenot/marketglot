@@ -3,8 +3,8 @@ from __future__ import annotations
 import torch
 import torch.nn as nn
 
-from models.expert import Expert
-from models.router import Router
+from moe_trading_agent.models.expert import Expert
+from moe_trading_agent.models.router import Router
 
 
 class MoELayer(nn.Module):

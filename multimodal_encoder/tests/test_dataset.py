@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 import pyarrow as pa
 import pyarrow.parquet as pq
-from dataset.multimodal_dataset import MultimodalDataset
+from multimodal_encoder.dataset.multimodal_dataset import MultimodalDataset
 
 @pytest.fixture
 def parquet(tmp_path):
@@ -35,7 +35,7 @@ def test_reuses_train_tokenizers(parquet, monkeypatch):
     fitted = (train.dt, train.vt, train.bt, train.it, train.comp)
     def fail_fit(*args):
         raise AssertionError("validation must not fit tokenizers")
-    monkeypatch.setattr("dataset.multimodal_dataset._fit_all", fail_fit)
+    monkeypatch.setattr("multimodal_encoder.dataset.multimodal_dataset._fit_all", fail_fit)
     val = MultimodalDataset([parquet], seq_len=64, target_horizon=10,
                             tokenizers=fitted)
     assert val.vt is train.vt

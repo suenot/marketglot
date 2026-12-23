@@ -60,7 +60,7 @@ late_fusion_agent/
 ├── models/         # IndicatorModel (B), MetaModel (meta)  [A comes from sibling]
 ├── training/       # FusionTrainer: 3-stage train_all()
 ├── scripts/        # train.py, evaluate.py
-├── tests/          # 14 tests (dataset, model B, meta, integration)
+├── tests/          # dataset, model B, meta, integration
 └── late_fusion_agent.ipynb
 ```
 
@@ -71,11 +71,10 @@ monorepo.
 
 ## Quickstart
 
-```bash
-# install (uv)
-uv venv && uv pip install -e ".[dev]"
-# or: python -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]"
+Install once from the repository root ([how](../README.md#quickstart)). The commands
+below run from this folder.
 
+```bash
 # run tests
 pytest -q
 
@@ -84,13 +83,13 @@ python scripts/train.py    --config configs/default.yaml
 python scripts/evaluate.py --config configs/default.yaml --checkpoint-dir checkpoints
 ```
 
-Training/eval read 1-minute klines parquet from `data.data_dir` in the config
-(default points at the `w_trender` backtest data); the tests use synthetic
+Training and evaluation read one-minute candles from `MARKETGLOT_DATA` (default
+`<repo>/data`); the tests use synthetic
 parquet and need no external data.
 
 ## Status
 
-Code complete; **14 tests pass**. Only a single Kaggle smoke-test on synthetic
+Code complete. Only a single Kaggle smoke-test on synthetic
 data (CPU) has been run to confirm the pipeline executes end-to-end — the
 models have **not** been meaningfully trained, so there are no real metrics yet.
 

@@ -4,14 +4,10 @@ Usage: python scripts/train.py [--config configs/default.yaml] [--epochs N]
 """
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import yaml
 
-from training.trainer import train
+from orderbook_encoder.training.trainer import train
 
 
 def main() -> None:

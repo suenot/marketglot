@@ -85,7 +85,6 @@ back to the unconditional path (see classifier-free guidance below).
 
 ```
 diffusion_orderbook/
-  pyproject.toml                 # deps: torch, numpy, pyyaml, sklearn (+ pandas for ctx align)
   configs/default.yaml           # full run config
   configs/smoke.yaml             # tiny synthetic/CPU config for a smoke run
   diffusion/schedule.py          # beta schedules, q_sample, NoiseSchedule
@@ -102,7 +101,7 @@ diffusion_orderbook/
   discrete/                      # token diffusion (LLaDA/MaskGIT) — see Track B section
 ```
 
-Only stdlib + deps from `pyproject.toml` — same baseline as `orderbook_encoder`
+Only stdlib + deps from the root `pyproject.toml` — same baseline as `orderbook_encoder`
 (`torch`, `numpy`, `pyyaml`, `scikit-learn`, `pandas`), no exotic deps. Intra-project
 imports are relative to the project root (`from diffusion.schedule import NoiseSchedule`),
 as with the neighbors.
@@ -417,7 +416,7 @@ pytest, **no network, synthetic data only** (tiny tensors / fabricated npz in
 `tmp_path`). Run from the project root with the shared torch venv (as in
 `orderbook_encoder` — do not create a new heavy venv):
 
-`../token_first_transformer/.venv/bin/python -m pytest tests/ -x -q`
+`pytest diffusion_orderbook/tests -x -q`
 
 - `test_schedule.py` — `make_betas` shapes & monotonic `ᾱ_t`; `q_sample` output
   shape matches `x0` for both vector and image inputs; at `t=0` returns ≈ `x0`.

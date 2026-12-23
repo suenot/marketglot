@@ -1,3 +1,3 @@
-from book.book import LocalBook
+from orderbook_encoder.book.book import LocalBook
 
 __all__ = ["LocalBook"]

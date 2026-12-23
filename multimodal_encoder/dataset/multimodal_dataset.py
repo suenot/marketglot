@@ -1,17 +1,12 @@
 from __future__ import annotations
-import sys
 from pathlib import Path
 import numpy as np
 import pyarrow.parquet as pq
 
-_ROOT = Path(__file__).resolve().parent.parent.parent
-sys.path.append(str(_ROOT / "token_first_transformer"))
-sys.path.append(str(_ROOT / "indicator_tokenizer"))
-
-from tokenizer.delta_tokenizer import DeltaTokenizer
-from tokenizer.bucket_tokenizer import BucketTokenizer
-from indicators.computer import IndicatorComputer
-from indicators.tokenizer import IndicatorTokenizer
+from token_first_transformer.tokenizer.delta_tokenizer import DeltaTokenizer
+from token_first_transformer.tokenizer.bucket_tokenizer import BucketTokenizer
+from indicator_tokenizer.indicators.computer import IndicatorComputer
+from indicator_tokenizer.indicators.tokenizer import IndicatorTokenizer
 
 
 def _load(path: Path) -> dict[str, np.ndarray]:

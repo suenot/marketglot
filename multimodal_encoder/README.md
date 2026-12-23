@@ -57,18 +57,8 @@ multimodal_encoder/
 
 ## Quickstart
 
-Install (using [uv](https://github.com/astral-sh/uv)):
-
-```bash
-uv venv && uv pip install -e ".[dev]"
-```
-
-Or with plain venv + pip:
-
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-```
+Install once from the repository root ([how](../README.md#quickstart)). The commands
+below run from this folder.
 
 Run tests:
 
@@ -76,9 +66,8 @@ Run tests:
 pytest -q
 ```
 
-Train and evaluate (expects kline parquet data under the `data_dir` configured
-in `configs/default.yaml`, and sibling projects `token_first_transformer` /
-`indicator_tokenizer` available on the path):
+Train and evaluate (one-minute candles are read from `MARKETGLOT_DATA`, default
+`<repo>/data`):
 
 ```bash
 python scripts/train.py --config configs/default.yaml
@@ -87,7 +76,7 @@ python scripts/evaluate.py --config configs/default.yaml --checkpoint checkpoint
 
 ## Status
 
-Code complete, 9 tests pass. **Not trained** — no checkpoints or reported
+Code complete. **Not trained** — no checkpoints or reported
 metrics yet.
 
 Part of the [marketglot](../README.md) monorepo.

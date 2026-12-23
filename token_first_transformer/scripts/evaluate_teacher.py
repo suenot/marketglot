@@ -15,23 +15,20 @@ import http.client
 import json
 import os
 import socket
-import sys
 import tempfile
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib import error, request
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
 import numpy as np
 import pyarrow.parquet as pq
 import torch
-import yaml
 
-from backtest.engine import BacktestEngine
-from dataset.klines_dataset import KlinesDataset, load_tokenizers, make_split
-from models.price_transformer import PriceTransformer
+from common.backtest import BacktestEngine
+from common.config import load_config
+from token_first_transformer.dataset.klines_dataset import KlinesDataset, load_tokenizers, make_split
+from token_first_transformer.models.price_transformer import PriceTransformer
 
 
 LABELS = ("DOWN", "FLAT", "UP")
@@ -473,7 +470,7 @@ def main() -> None:
         parser.error("--ensemble-from cannot be combined with --all-orders")
     order = tuple(args.criteria_order.split(","))
 
-    cfg = yaml.safe_load(args.config.read_text())
+    cfg = load_config(args.config)
     if cfg["data"]["symbol"] != "BTCUSDT" or cfg["data"]["timeframe"] != "1m":
         raise ValueError("this experiment requires BTCUSDT 1m data")
     if cfg["sequence"]["length"] != 128 or cfg["sequence"]["target_horizon"] != 60 or cfg["sequence"]["target_threshold"] != 0.0015:
@@ -512,11 +509,13 @@ def main() -> None:
     all_signals = ds.sample_starts[all_positions] + ds.seq_len - 1
     bars = [pq.read_table(path, columns=["open"]) for path in files]
     opens = np.concatenate([bar["open"].to_numpy() for bar in bars])
+    # The files are identified by their hashes; the folder they sit in is not part of the run.
+    recorded_cfg = {**cfg, "data": {k: v for k, v in cfg["data"].items() if k != "data_dir"}}
     base_experiment = {
         "prompt_version": PROMPT_VERSION, "state_schema": STATE_SCHEMA,
         "model": MODEL_ID, "teacher_id": args.teacher_id,
         "question": QUESTION, "endpoint": args.endpoint,
-        "config": cfg, "split": args.split, "months": months, "hashes": hashes,
+        "config": recorded_cfg, "split": args.split, "months": months, "hashes": hashes,
     }
     if args.ensemble_from:
         evaluate_ensemble(args, base_experiment, total_hourly, signals, all_signals,

@@ -1,6 +1,6 @@
 import torch
 import pytest
-from models.multimodal_model import MultimodalEncoder
+from multimodal_encoder.models.multimodal_model import MultimodalEncoder
 
 VS = [7, 9, 7, 8, 7, 7]
 

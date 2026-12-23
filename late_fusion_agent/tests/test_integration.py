@@ -3,10 +3,9 @@ import torch
 import pytest
 import pyarrow as pa
 import pyarrow.parquet as pq
-from pathlib import Path
-from dataset.fusion_dataset import FusionDataset
-from models.indicator_model import IndicatorModel
-from models.meta_model import MetaModel
+from late_fusion_agent.dataset.fusion_dataset import FusionDataset
+from late_fusion_agent.models.indicator_model import IndicatorModel
+from late_fusion_agent.models.meta_model import MetaModel
 from torch.utils.data import DataLoader
 
 
@@ -51,18 +50,7 @@ def test_full_pipeline(mock_parquet, tmp_path):
     delta, vol, vb, ind, labels = batch
 
     # Model A (PriceTransformer) — import from sibling project
-    import sys, importlib
-    tft_path = str(Path(__file__).resolve().parent.parent.parent / "token_first_transformer")
-    if tft_path not in sys.path:
-        sys.path.append(tft_path)
-    # Import PriceTransformer directly from the token_first_transformer models package
-    spec = importlib.util.spec_from_file_location(
-        "tft_models_price_transformer",
-        str(Path(tft_path) / "models" / "price_transformer.py"),
-    )
-    tft_models = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(tft_models)
-    PriceTransformer = tft_models.PriceTransformer
+    from token_first_transformer.models.price_transformer import PriceTransformer
     model_a = PriceTransformer(delta_vocab_size=122, bucket_vocab_size=10,
         delta_emb_dim=16, bucket_emb_dim=8, hidden_dim=32, num_layers=1, num_heads=2,
         ffn_dim=64, dropout=0.0, num_classes=3, seq_len=seq_len)

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import importlib
-import sys
 from pathlib import Path
 
 import torch
@@ -9,18 +7,10 @@ import torch.nn as nn
 from torch.utils.data import DataLoader
 from torch.optim import AdamW
 
-_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
-
-# Import PriceTransformer from sibling project via importlib to avoid
-# namespace collision with our own models/ package.
-_TFT_MODELS_PATH = _PROJECT_ROOT / "token_first_transformer" / "models" / "price_transformer.py"
-_spec = importlib.util.spec_from_file_location("price_transformer", str(_TFT_MODELS_PATH))
-_mod = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_mod)
-PriceTransformer = _mod.PriceTransformer
-
-from models.indicator_model import IndicatorModel
-from models.meta_model import MetaModel
+from common.device import pick_device
+from late_fusion_agent.models.indicator_model import IndicatorModel
+from late_fusion_agent.models.meta_model import MetaModel
+from token_first_transformer.models.price_transformer import PriceTransformer
 
 
 class FusionTrainer:
@@ -29,7 +19,7 @@ class FusionTrainer:
                  epochs_a=5, epochs_b=5, epochs_meta=10,
                  lr=3e-4, weight_decay=0.01, early_stop_patience=3,
                  device="auto", checkpoint_dir=Path("checkpoints")):
-        self.device = self._auto_device() if device == "auto" else device
+        self.device = pick_device(device)
         self.model_a = model_a.to(self.device)
         self.model_b = model_b.to(self.device)
         self.train_loader = train_loader
@@ -42,12 +32,6 @@ class FusionTrainer:
         self.early_stop_patience = early_stop_patience
         self.checkpoint_dir = Path(checkpoint_dir)
         self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
-
-    @staticmethod
-    def _auto_device():
-        if torch.backends.mps.is_available(): return "mps"
-        if torch.cuda.is_available(): return "cuda"
-        return "cpu"
 
     def train_all(self):
         print("=== Training Model A ===")

@@ -1,6 +1,6 @@
 """Tests for Expert module."""
 import torch
-from models.expert import Expert
+from moe_trading_agent.models.expert import Expert
 
 
 def test_output_shape():

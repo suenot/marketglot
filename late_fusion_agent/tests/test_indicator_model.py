@@ -1,6 +1,6 @@
 import torch
 import pytest
-from models.indicator_model import IndicatorModel
+from late_fusion_agent.models.indicator_model import IndicatorModel
 
 VS = [7, 9, 7, 8, 7, 7]
 

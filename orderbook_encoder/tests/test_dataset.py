@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from dataset.orderbook_dataset import OrderbookDataset, build_splits, DOWN, FLAT, UP
+from orderbook_encoder.dataset.orderbook_dataset import OrderbookDataset, build_splits, DOWN, FLAT, UP
 
 
 def _write_npz(path, ts, mid, n_feat=8):

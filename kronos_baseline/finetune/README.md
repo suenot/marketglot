@@ -11,8 +11,8 @@ process).
 ## Steps
 
 ```bash
-# 0) clone Kronos next to the repo (or set KRONOS_PATH), deps already in its venv
-#    + pyyaml (used by the config loader): uv pip install pyyaml
+# 0) clone Kronos next to the repo (or set KRONOS_PATH) and, from the marketglot root,
+#    install the dependencies: uv pip install -e ".[kronos]"
 
 # 1) export our klines to Kronos CSV format (timestamps,open,high,low,close,volume,amount)
 python kronos_baseline/finetune/prepare_csv.py --symbol BTCUSDT --days 20 \

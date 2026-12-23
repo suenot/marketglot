@@ -1,5 +1,4 @@
 from __future__ import annotations
-import sys
 from pathlib import Path
 import torch
 import torch.nn as nn
@@ -7,21 +6,15 @@ from torch.utils.data import DataLoader
 from torch.optim import AdamW
 from torch.optim.lr_scheduler import CosineAnnealingLR
 from sklearn.metrics import f1_score
-from models.multimodal_model import MultimodalEncoder
+from common.device import pick_device
+from multimodal_encoder.models.multimodal_model import MultimodalEncoder
 
 
 class Trainer:
     def __init__(self, model: MultimodalEncoder, train_loader: DataLoader, val_loader: DataLoader,
                  epochs=10, lr=3e-4, weight_decay=0.01, early_stop_patience=3,
                  device="auto", checkpoint_dir=Path("checkpoints")):
-        if device == "auto":
-            if torch.backends.mps.is_available():
-                device = "mps"
-            elif torch.cuda.is_available():
-                device = "cuda"
-            else:
-                device = "cpu"
-        self.device = device
+        self.device = pick_device(device)
         self.model = model.to(self.device)
         self.train_loader = train_loader
         self.val_loader = val_loader

@@ -14,7 +14,7 @@
    (копия `token_first_transformer/dataset/klines_dataset.py`, импорты заменены на классы в том же модуле/неймспейсе ноутбука).
 5. Code: `PriceTransformer` (копия `models/price_transformer.py`).
 6. Code: `Trainer`, `compute_class_weights` (копия `training/trainer.py`, импорт `PriceTransformer` уже в локальной области).
-7. Code: `BacktestEngine`, `Trade`, `BacktestResult` (копия `backtest/engine.py`).
+7. Code: `BacktestEngine`, `Trade`, `BacktestResult` (копия `common/backtest.py`).
 8. Code: конфиг (inline dict, эквивалент `configs/default.yaml`) + пути.
 9. Code: mock-данные в parquet (BTCUSDT/klines_1m/*.parquet) с геометрическим броуновским движением,
    чтобы пайплайн работал без реальных данных. Инструкция как подключить реальные данные из Google Drive.
@@ -33,7 +33,7 @@
 - `token_first_transformer/dataset/klines_dataset.py`
 - `token_first_transformer/models/price_transformer.py`
 - `token_first_transformer/training/trainer.py`
-- `token_first_transformer/backtest/engine.py`
+- `common/backtest.py`
 - `token_first_transformer/configs/default.yaml`
 - `token_first_transformer/scripts/{train,evaluate,backtest}.py`
 

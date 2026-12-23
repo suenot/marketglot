@@ -11,16 +11,13 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import sys
 from datetime import date, timedelta
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
 import yaml
 
-from book.sampler import sample_day
+from orderbook_encoder.book.sampler import sample_day
 
 
 def parse_dates(spec: str) -> list[str]:
