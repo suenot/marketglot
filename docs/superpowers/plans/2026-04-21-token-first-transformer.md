@@ -72,7 +72,7 @@ w_training/token_first_transformer/
 - [ ] **Step 1: Create directory structure**
 
 ```bash
-cd .
+cd marketglot
 mkdir -p token_first_transformer/{configs,tokenizer,dataset,models,training,backtest,scripts,tests,checkpoints,logs}
 touch token_first_transformer/{tokenizer,dataset,models,training,backtest,tests}/__init__.py
 touch token_first_transformer/checkpoints/.gitkeep token_first_transformer/logs/.gitkeep
@@ -172,7 +172,7 @@ __pycache__/
 - [ ] **Step 5: Verify structure and commit**
 
 ```bash
-cd .
+cd marketglot
 find token_first_transformer -type f | sort
 git add token_first_transformer/
 git commit -m "feat: scaffold token_first_transformer project structure"
@@ -255,7 +255,7 @@ def test_from_closes():
 - [ ] **Step 2: Run tests to verify they fail**
 
 ```bash
-cd token_first_transformer
+cd marketglot/token_first_transformer
 python -m pytest tests/test_delta_tokenizer.py -v
 ```
 
@@ -312,7 +312,7 @@ class DeltaTokenizer:
 - [ ] **Step 4: Run tests to verify they pass**
 
 ```bash
-cd token_first_transformer
+cd marketglot/token_first_transformer
 python -m pytest tests/test_delta_tokenizer.py -v
 ```
 
@@ -321,7 +321,7 @@ Expected: all 8 tests PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-cd .
+cd marketglot
 git add token_first_transformer/tokenizer/delta_tokenizer.py token_first_transformer/tests/test_delta_tokenizer.py
 git commit -m "feat: add DeltaTokenizer with tests"
 ```
@@ -409,7 +409,7 @@ def test_save_load(tmp_path):
 - [ ] **Step 2: Run tests to verify they fail**
 
 ```bash
-cd token_first_transformer
+cd marketglot/token_first_transformer
 python -m pytest tests/test_bucket_tokenizer.py -v
 ```
 
@@ -465,7 +465,7 @@ class BucketTokenizer:
 - [ ] **Step 4: Run tests**
 
 ```bash
-cd token_first_transformer
+cd marketglot/token_first_transformer
 python -m pytest tests/test_bucket_tokenizer.py -v
 ```
 
@@ -474,7 +474,7 @@ Expected: all 8 tests PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-cd .
+cd marketglot
 git add token_first_transformer/tokenizer/bucket_tokenizer.py token_first_transformer/tests/test_bucket_tokenizer.py
 git commit -m "feat: add BucketTokenizer with quantile fitting and save/load"
 ```
@@ -568,7 +568,7 @@ def test_make_split(sample_parquet, tmp_path):
 - [ ] **Step 2: Run tests to verify they fail**
 
 ```bash
-cd token_first_transformer
+cd marketglot/token_first_transformer
 python -m pytest tests/test_dataset.py -v
 ```
 
@@ -698,7 +698,7 @@ class KlinesDataset:
 - [ ] **Step 4: Run tests**
 
 ```bash
-cd token_first_transformer
+cd marketglot/token_first_transformer
 python -m pytest tests/test_dataset.py -v
 ```
 
@@ -707,7 +707,7 @@ Expected: all 6 tests PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-cd .
+cd marketglot
 git add token_first_transformer/dataset/klines_dataset.py token_first_transformer/tests/test_dataset.py
 git commit -m "feat: add KlinesDataset with streaming parquet and tokenizer fitting"
 ```
@@ -793,7 +793,7 @@ def test_cls_position_output_finite():
 - [ ] **Step 2: Run tests to verify they fail**
 
 ```bash
-cd token_first_transformer
+cd marketglot/token_first_transformer
 python -m pytest tests/test_model.py -v
 ```
 
@@ -870,7 +870,7 @@ class PriceTransformer(nn.Module):
 - [ ] **Step 4: Run tests**
 
 ```bash
-cd token_first_transformer
+cd marketglot/token_first_transformer
 python -m pytest tests/test_model.py -v
 ```
 
@@ -879,7 +879,7 @@ Expected: all 4 tests PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-cd .
+cd marketglot
 git add token_first_transformer/models/price_transformer.py token_first_transformer/tests/test_model.py
 git commit -m "feat: add PriceTransformer model with CLS pooling"
 ```
@@ -972,7 +972,7 @@ def test_trainer_early_stop(tmp_path):
 - [ ] **Step 2: Run tests to verify they fail**
 
 ```bash
-cd token_first_transformer
+cd marketglot/token_first_transformer
 python -m pytest tests/test_trainer.py -v
 ```
 
@@ -1152,7 +1152,7 @@ class Trainer:
 - [ ] **Step 4: Run tests**
 
 ```bash
-cd token_first_transformer
+cd marketglot/token_first_transformer
 python -m pytest tests/test_trainer.py -v
 ```
 
@@ -1161,7 +1161,7 @@ Expected: all 4 tests PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-cd .
+cd marketglot
 git add token_first_transformer/training/trainer.py token_first_transformer/tests/test_trainer.py
 git commit -m "feat: add Trainer with early stopping, checkpoints, class weights"
 ```
@@ -1236,7 +1236,7 @@ def test_result_metrics():
 - [ ] **Step 2: Run tests to verify they fail**
 
 ```bash
-cd token_first_transformer
+cd marketglot/token_first_transformer
 python -m pytest tests/test_backtest.py -v
 ```
 
@@ -1368,7 +1368,7 @@ class BacktestEngine:
 - [ ] **Step 4: Run tests**
 
 ```bash
-cd token_first_transformer
+cd marketglot/token_first_transformer
 python -m pytest tests/test_backtest.py -v
 ```
 
@@ -1377,7 +1377,7 @@ Expected: all 5 tests PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-cd .
+cd marketglot
 git add token_first_transformer/backtest/engine.py token_first_transformer/tests/test_backtest.py
 git commit -m "feat: add BacktestEngine with SL/TP/max-hold and metrics"
 ```
@@ -1695,7 +1695,7 @@ if __name__ == "__main__":
 - [ ] **Step 4: Verify scripts parse without error**
 
 ```bash
-cd token_first_transformer
+cd marketglot/token_first_transformer
 python -c "import ast; [ast.parse(open(f).read()) for f in ['scripts/train.py', 'scripts/evaluate.py', 'scripts/backtest.py']]"
 echo "All scripts parse OK"
 ```
@@ -1705,7 +1705,7 @@ Expected: "All scripts parse OK"
 - [ ] **Step 5: Commit**
 
 ```bash
-cd .
+cd marketglot
 git add token_first_transformer/scripts/train.py token_first_transformer/scripts/evaluate.py token_first_transformer/scripts/backtest.py
 git commit -m "feat: add CLI scripts for train, evaluate, backtest"
 ```
@@ -1799,7 +1799,7 @@ def test_full_pipeline(mock_data_dir):
 - [ ] **Step 2: Run integration test**
 
 ```bash
-cd token_first_transformer
+cd marketglot/token_first_transformer
 python -m pytest tests/test_integration.py -v --tb=short
 ```
 
@@ -1808,7 +1808,7 @@ Expected: PASS
 - [ ] **Step 3: Run full test suite**
 
 ```bash
-cd token_first_transformer
+cd marketglot/token_first_transformer
 python -m pytest tests/ -v
 ```
 
@@ -1817,7 +1817,7 @@ Expected: all tests PASS
 - [ ] **Step 4: Commit**
 
 ```bash
-cd .
+cd marketglot
 git add token_first_transformer/tests/test_integration.py
 git commit -m "feat: add integration smoke test for full pipeline"
 ```

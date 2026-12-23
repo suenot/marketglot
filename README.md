@@ -5,6 +5,8 @@
 > technical-indicator tokens, and L2 order-book microstructure — and predict
 > short-horizon price direction (**UP / FLAT / DOWN**).
 
+**See it work: [marketglog.marketmaker.cc](https://marketglog.marketmaker.cc)**. How a minute of trading becomes tokens, a game against the network, and what fees do to every strategy.
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-%E2%89%A52.1-ee4c2c.svg)](https://pytorch.org/)
@@ -62,7 +64,7 @@ denoising instead of autoregression, for higher local throughput. See
 
 | # | Project | Idea | Tests | Status |
 |---|---------|------|:-----:|--------|
-| 1 | [`token_first_transformer`](token_first_transformer/) | Discretize price deltas / vol / volume into tokens, train a small transformer classifier | 48 | ✅ Code complete · first held-out trading result negative |
+| 1 | [`token_first_transformer`](token_first_transformer/) | Discretize price deltas / vol / volume into tokens, train a small transformer classifier | 61 | ✅ Code complete · first held-out trading result negative |
 | 2 | [`indicator_tokenizer`](indicator_tokenizer/) | Quantile-bucketize technical indicators (RSI, MACD, BB %B, ATR, VR, PVS) into per-indicator vocabularies | 15 | ✅ Code complete · boundaries fitted |
 | 3 | [`late_fusion_agent`](late_fusion_agent/) | Train one model per modality, fuse their logits with a lightweight meta-model | 14 | ✅ Code complete |
 | 4 | [`orderbook_encoder`](orderbook_encoder/) | Reconstruct the L2 book from warehouse snapshots+deltas, encode top-20 levels with a deep MLP → 64-dim embedding | 49 | ✅ Code complete · smoke-trained on real data |
@@ -81,7 +83,7 @@ Full per-project descriptions and the dependency graph live in
 ## Repository layout
 
 ```
-marketglot/                    # (local workspace dir: w_training/)
+marketglot/
 ├── README.md                  ← you are here
 ├── projects.md                ← detailed catalog of all 9 projects + status table
 ├── LICENSE                    ← MIT
@@ -188,7 +190,7 @@ See [`docs/colab.md`](docs/colab.md) and [`kaggle_notebooks/`](kaggle_notebooks/
 This is **active research**, and honesty matters more than a green badge:
 
 - **Code & tests:** all six implemented projects are code-complete with passing
-  unit tests (153 tests total).
+  unit tests (169 tests, and 5 more in `kronos_baseline`).
 - **Training:** mostly **not done**. `orderbook_encoder` has been *smoke-trained*
   on a single real day (XRPUSDT/bybit) and `late_fusion_agent` ran a smoke-test
   on Kaggle (synthetic data, CPU) — neither produced meaningful metrics.

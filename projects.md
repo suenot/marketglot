@@ -5,13 +5,13 @@
 Workspace for training neural network models on market data.
 Data source: `w_trender/backtests/data/` (43 GB, 262 symbols).
 
-Each project lives in its own subdirectory: `w_training/<project_name>/`.
+Each project lives in its own subdirectory: `<project_name>/`.
 
 ---
 
 ## Project 1: `token_first_transformer` — MVP
 
-**Status:** Code complete. 48 tests pass. The first BTCUSDT 1m held-out test reached weighted F1 0.4212 but lost 87.67% after commissions; this is research, not a trading signal.
+**Status:** Code complete. 61 tests pass. The first BTCUSDT 1m held-out test reached weighted F1 0.4212 but lost 87.67% after commissions; this is research, not a trading signal.
 
 Token-based transformer classifier. Discretizes price deltas into tokens — "market language" — trains small Transformer on BTCUSDT 1m candles for 3-class prediction (UP/FLAT/DOWN).
 
@@ -94,7 +94,7 @@ Full MoE architecture where different "experts" specialize in different market r
 - Loss = CrossEntropy + 0.01 * aux_loss
 - ~10-15M params total, sparse activation
 
-**Dependencies:** projects 1 and 4 (complete).
+**Dependencies:** projects 1 and 2 (complete).
 
 ---
 
@@ -168,7 +168,7 @@ token_first_transformer ──────────────────�
 
 | # | Project | Tests | Status |
 |---|---------|-------|--------|
-| 1 | token_first_transformer | 48 | Code complete; held-out trading result negative |
+| 1 | token_first_transformer | 61 | Code complete; held-out trading result negative |
 | 2 | indicator_tokenizer | 15 | Code complete, boundaries fitted |
 | 3 | late_fusion_agent | 14 | Code complete |
 | 4 | orderbook_encoder | 49 | Code complete, smoke-trained on real data |

@@ -377,7 +377,7 @@ CLIs (argparse): `--config configs/default.yaml`, `--dates 2026-06-01:2026-06-09
 
 pytest, **no network, synthetic data**. Suggested run (reuse the shared venv with
 torch, as the orderbook project does — do **not** create a new heavy venv):
-`token_first_transformer/.venv/bin/python -m pytest tests/ -x -q`.
+`../token_first_transformer/.venv/bin/python -m pytest tests/ -x -q`.
 
 - `test_side.py` — each `SideAttributor` on synthetic inputs: `L2FlowAttributor`
   attributes an ask-side qty decrease to BUY and a bid-side decrease to SELL and

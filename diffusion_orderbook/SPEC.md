@@ -417,7 +417,7 @@ pytest, **no network, synthetic data only** (tiny tensors / fabricated npz in
 `tmp_path`). Run from the project root with the shared torch venv (as in
 `orderbook_encoder` — do not create a new heavy venv):
 
-`token_first_transformer/.venv/bin/python -m pytest tests/ -x -q`
+`../token_first_transformer/.venv/bin/python -m pytest tests/ -x -q`
 
 - `test_schedule.py` — `make_betas` shapes & monotonic `ᾱ_t`; `q_sample` output
   shape matches `x0` for both vector and image inputs; at `t=0` returns ≈ `x0`.
