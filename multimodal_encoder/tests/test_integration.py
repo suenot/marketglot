@@ -3,9 +3,8 @@ import torch
 import pytest
 import pyarrow as pa
 import pyarrow.parquet as pq
-from pathlib import Path
-from dataset.multimodal_dataset import MultimodalDataset
-from models.multimodal_model import MultimodalEncoder
+from multimodal_encoder.dataset.multimodal_dataset import MultimodalDataset
+from multimodal_encoder.models.multimodal_model import MultimodalEncoder
 from torch.utils.data import DataLoader
 
 

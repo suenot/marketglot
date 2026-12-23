@@ -1,14 +1,12 @@
 """Fit indicator tokenizers on training data and save boundaries."""
 from __future__ import annotations
-import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import yaml
 import numpy as np
 import pyarrow.parquet as pq
-from indicators.computer import IndicatorComputer
-from indicators.tokenizer import IndicatorTokenizer
+from common.config import load_config
+from indicator_tokenizer.indicators.computer import IndicatorComputer
+from indicator_tokenizer.indicators.tokenizer import IndicatorTokenizer
 
 
 def main():
@@ -17,8 +15,7 @@ def main():
     parser.add_argument("--config", default="configs/default.yaml")
     args = parser.parse_args()
 
-    with open(args.config) as f:
-        cfg = yaml.safe_load(f)
+    cfg = load_config(args.config)
 
     data_dir = Path(cfg["data"]["data_dir"])
     klines_dir = data_dir / cfg["data"]["symbol"] / "klines_1m"

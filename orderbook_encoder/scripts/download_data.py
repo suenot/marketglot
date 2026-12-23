@@ -8,15 +8,12 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import sys
 from datetime import date, timedelta
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
 import yaml
 
-from warehouse.client import WarehouseClient
+from orderbook_encoder.warehouse.client import WarehouseClient
 
 
 def parse_dates(spec: str) -> list[str]:

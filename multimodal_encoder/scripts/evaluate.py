@@ -1,20 +1,18 @@
 """Evaluate multimodal encoder on test set."""
 from __future__ import annotations
-import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-sys.path.append(str(Path(__file__).resolve().parent.parent.parent / "token_first_transformer"))
-sys.path.append(str(Path(__file__).resolve().parent.parent.parent / "indicator_tokenizer"))
 
-import yaml, torch
+import torch
 from torch.utils.data import DataLoader
 from sklearn.metrics import classification_report, confusion_matrix
-from dataset.multimodal_dataset import MultimodalDataset
-from models.multimodal_model import MultimodalEncoder
-from tokenizer.delta_tokenizer import DeltaTokenizer
-from tokenizer.bucket_tokenizer import BucketTokenizer
-from indicators.computer import IndicatorComputer
-from indicators.tokenizer import IndicatorTokenizer
+from common.config import load_config
+from common.device import pick_device
+from multimodal_encoder.dataset.multimodal_dataset import MultimodalDataset
+from multimodal_encoder.models.multimodal_model import MultimodalEncoder
+from token_first_transformer.tokenizer.delta_tokenizer import DeltaTokenizer
+from token_first_transformer.tokenizer.bucket_tokenizer import BucketTokenizer
+from indicator_tokenizer.indicators.computer import IndicatorComputer
+from indicator_tokenizer.indicators.tokenizer import IndicatorTokenizer
 
 
 def collate(batch):
@@ -33,7 +31,7 @@ def main():
     p.add_argument("--config", default="configs/default.yaml")
     p.add_argument("--checkpoint", default="checkpoints/best.pt")
     args = p.parse_args()
-    with open(args.config) as f: cfg = yaml.safe_load(f)
+    cfg = load_config(args.config)
 
     kd = Path(cfg["data"]["data_dir"]) / cfg["data"]["symbol"] / "klines_1m"
     s,e = cfg["data"]["test_months"]
@@ -62,12 +60,7 @@ def main():
 
     ckpt = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
     model.load_state_dict(ckpt["model"])
-    if torch.backends.mps.is_available():
-        dev = "mps"
-    elif torch.cuda.is_available():
-        dev = "cuda"
-    else:
-        dev = "cpu"
+    dev = pick_device(cfg["training"]["device"])
     model.to(dev).eval()
 
     preds, labels = [], []

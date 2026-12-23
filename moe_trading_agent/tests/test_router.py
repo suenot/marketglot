@@ -1,6 +1,6 @@
 """Tests for Router module."""
 import torch
-from models.router import Router
+from moe_trading_agent.models.router import Router
 
 
 def test_output_shapes():

@@ -1,6 +1,6 @@
 import torch
 import pytest
-from models.meta_model import MetaModel
+from late_fusion_agent.models.meta_model import MetaModel
 
 def test_output_shape():
     m = MetaModel(input_dim=6, hidden_dim=16, num_classes=3)

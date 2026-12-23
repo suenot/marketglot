@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from backtest.engine import BacktestEngine, BacktestResult
+from common.backtest import BacktestEngine, BacktestResult
 
 
 def test_long_win():

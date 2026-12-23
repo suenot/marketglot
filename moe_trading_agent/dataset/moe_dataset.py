@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import os
-import sys
 from pathlib import Path
 from typing import Sequence
 
@@ -10,14 +8,10 @@ import pandas as pd
 import torch
 from torch.utils.data import Dataset
 
-# Add sibling projects to path for tokenizer imports
-sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..', 'token_first_transformer'))
-sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..', 'indicator_tokenizer'))
-
-from tokenizer.delta_tokenizer import DeltaTokenizer
-from tokenizer.bucket_tokenizer import BucketTokenizer
-from indicators.computer import IndicatorComputer
-from indicators.tokenizer import IndicatorTokenizer
+from token_first_transformer.tokenizer.delta_tokenizer import DeltaTokenizer
+from token_first_transformer.tokenizer.bucket_tokenizer import BucketTokenizer
+from indicator_tokenizer.indicators.computer import IndicatorComputer
+from indicator_tokenizer.indicators.tokenizer import IndicatorTokenizer
 
 
 class MoEDataset(Dataset):

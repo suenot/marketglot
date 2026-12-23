@@ -2,7 +2,7 @@ import json
 
 import numpy as np
 
-from training.trainer import train, compute_class_weights
+from orderbook_encoder.training.trainer import train, compute_class_weights
 
 
 def _write_day(path, n=60, depth=5, seed=0):

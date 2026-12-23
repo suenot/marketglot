@@ -4,20 +4,18 @@ Usage: python scripts/backtest.py --checkpoint checkpoints/best.pt [--config con
 """
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
-import yaml
 import torch
 import numpy as np
 import pyarrow.parquet as pq
 from torch.utils.data import DataLoader
 
-from dataset.klines_dataset import KlinesDataset, load_tokenizers, make_split
-from models.price_transformer import PriceTransformer
-from backtest.engine import BacktestEngine
+from common.config import load_config
+from common.device import pick_device
+from token_first_transformer.dataset.klines_dataset import KlinesDataset, load_tokenizers, make_split
+from token_first_transformer.models.price_transformer import PriceTransformer
+from common.backtest import BacktestEngine
 
 
 def main():
@@ -27,8 +25,7 @@ def main():
     parser.add_argument("--checkpoint", required=True)
     args = parser.parse_args()
 
-    with open(args.config) as f:
-        cfg = yaml.safe_load(f)
+    cfg = load_config(args.config)
 
     data_dir = Path(cfg["data"]["data_dir"])
     test_files = make_split(data_dir, *cfg["data"]["test_months"],
@@ -70,14 +67,7 @@ def main():
 
     ckpt = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
     model.load_state_dict(ckpt["model_state_dict"])
-    device = cfg["training"]["device"]
-    if device == "auto":
-        if torch.backends.mps.is_available():
-            device = "mps"
-        elif torch.cuda.is_available():
-            device = "cuda"
-        else:
-            device = "cpu"
+    device = pick_device(cfg["training"]["device"])
     model.to(device)
     model.eval()
 

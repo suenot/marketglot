@@ -19,7 +19,7 @@ marketglot repo at `../../Kronos`:
 
 - **Regression test passes** — `Kronos-small` + `Kronos-Tokenizer-base` reproduce
   the repo's reference output exactly (max rel-diff ~1e-7, ctx 512 & 256), CPU, ~28 s.
-- **Ran on our own data** — BTCUSDT `klines_1m` (`w_trender/.../BTCUSDT/klines_1m`),
+- **Ran on our own data** — BTCUSDT `klines_1m` (one-minute candles),
   lookback 400 → forecast 60 candles, `sample_count=5` on MPS in ~12 s. Mapped to
   marketglot's objective (60-candle horizon, ±0.15%): on that single window it
   predicted DOWN vs actual UP (close MAE ≈ 436 on ~70k price). One window is a

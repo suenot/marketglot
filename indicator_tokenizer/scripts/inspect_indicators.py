@@ -1,13 +1,11 @@
 """Print indicator statistics from data."""
 from __future__ import annotations
-import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import yaml
 import numpy as np
 import pyarrow.parquet as pq
-from indicators.computer import IndicatorComputer
+from common.config import load_config
+from indicator_tokenizer.indicators.computer import IndicatorComputer
 
 
 def main():
@@ -17,8 +15,7 @@ def main():
     parser.add_argument("--months", default=1, type=int)
     args = parser.parse_args()
 
-    with open(args.config) as f:
-        cfg = yaml.safe_load(f)
+    cfg = load_config(args.config)
 
     data_dir = Path(cfg["data"]["data_dir"])
     klines_dir = data_dir / cfg["data"]["symbol"] / "klines_1m"

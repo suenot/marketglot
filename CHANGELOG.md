@@ -4,6 +4,31 @@ All notable changes to the marketglot research projects are recorded here.
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-24
+
+### Added
+
+- `common/`: code that every project shares. It holds the data folder, device choice,
+  class weights and the backtest engine (moved from `token_first_transformer/backtest/`).
+- `python -m common.download_klines` downloads one-minute candles from the public Binance
+  archive and checks them against the published SHA-256, so the candle projects can be
+  run on any machine.
+- Tests run in GitHub Actions on every pull request.
+
+### Changed
+
+- **One install for the whole repository.** A single `pyproject.toml` in the root replaces
+  seven, and `pytest` in the root runs every test. Imports use full names, for example
+  `token_first_transformer.models.price_transformer`. The version is now one for all projects.
+- Candles are read from `MARKETGLOT_DATA`, by default `data/` in the repository root.
+  `data.data_dir` in a config still overrides it. The configs used to point at folders
+  that existed on one machine only.
+- Late fusion evaluation uses the device from its config, CUDA included.
+- Teacher evaluation no longer records the data folder, so the id of a run is the same on
+  every machine. Runs cached before 0.4.0 get a new id and are not picked up again.
+
+Predictions and backtest results of the trained checkpoint are unchanged.
+
 ## 0.3.4 - 2026-12-24
 
 ### Fixed

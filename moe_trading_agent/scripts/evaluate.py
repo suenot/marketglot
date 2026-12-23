@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""valuation the MoE trading model on test data."""
+"""Evaluate the MoE trading model on test data."""
 from __future__ import annotations
 
 import os
@@ -10,12 +10,9 @@ import yaml
 from sklearn.metrics import classification_report
 from torch.utils.data import DataLoader, Subset
 
-# Add project root to path
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from dataset.moe_dataset import MoEDataset
-from models.moe_model import MoETradingModel
-from training.trainer import get_device
+from common.device import pick_device
+from moe_trading_agent.dataset.moe_dataset import MoEDataset
+from moe_trading_agent.models.moe_model import MoETradingModel
 
 
 def load_config(config_path: str) -> dict:
@@ -29,13 +26,13 @@ def main(
     checkpoint_path: str | None = None,
     data_dir: str | None = None,
 ) -> None:
-    """Main valueation entry point."""
+    """Main evaluation entry point."""
     config = load_config(config_path)
     model_cfg = config["model"]
     train_cfg = config["training"]
 
     # Device
-    device = get_device()
+    device = torch.device(pick_device())
     print(f"Using device: {device}")
 
     # Find parquet files
@@ -95,7 +92,7 @@ def main(
     model.load_state_dict(checkpoint["model_state_dict"])
     print(f"Loaded checkpoint from epoch {checkpoint['epoch']} (F1: {checkpoint['val_f1']:.4f})")
 
-    # valueate
+    # Evaluate
     model.eval()
     all_preds = []
     all_labels = []

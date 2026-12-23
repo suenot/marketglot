@@ -2,8 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from book.book import LocalBook
-from book.sampler import features_from_book, sample_day
+from orderbook_encoder.book.book import LocalBook
+from orderbook_encoder.book.sampler import features_from_book, sample_day
 
 
 # -- features_from_book ----------------------------------------------------

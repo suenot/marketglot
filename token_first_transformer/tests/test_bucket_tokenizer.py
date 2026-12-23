@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from tokenizer.bucket_tokenizer import BucketTokenizer
+from token_first_transformer.tokenizer.bucket_tokenizer import BucketTokenizer
 
 
 def test_default_vocab_size():

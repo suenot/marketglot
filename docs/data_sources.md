@@ -2,11 +2,13 @@
 
 Откуда брать данные для обучения моделей marketglot.
 
-## OHLCV-свечи (klines) — локально
+## Минутные свечи (klines)
 
-- **Путь:** `w_trender/backtests/data/` (43 GB, 262 символа).
-- **Гранулярность:** `klines_1m`, `klines_1s`, `klines_100ms`.
-- **Формат:** parquet, помесячно — `{SYMBOL}/klines_1m/YYYY-MM.parquet`.
+- **Источник:** открытый архив Binance (data.binance.vision), фьючерсы USDT-M. Каждый месяц сверяется с опубликованной контрольной суммой.
+- **Скачать:** `python -m common.download_klines --symbol BTCUSDT --start 2023-02 --end 2026-02`.
+- **Папка:** `MARKETGLOT_DATA`, по умолчанию `data/` в корне репозитория. Ее читают все проекты; `data.data_dir` в конфиге ее переопределяет.
+- **Формат:** parquet по месяцам, `{SYMBOL}/klines_1m/YYYY-MM.parquet`. Время: `ts_us` (микросекунды) и `timestamp` (секунды, его читают датасеты).
+- **Полный внутренний набор:** 262 символа, 43 GB, те же папки и формат; еще есть `klines_1s` и `klines_100ms`. В открытом доступе его нет.
 
 ## L2 ордербук — прод warehouse (локально данных НЕТ)
 

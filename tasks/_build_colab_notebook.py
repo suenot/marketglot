@@ -520,7 +520,7 @@ class Trainer:
 '''
 
 
-CELL_7_BACKTEST = '''"""Backtest engine — copied from token_first_transformer/backtest/engine.py."""
+CELL_7_BACKTEST = '''"""Backtest engine — copied from common/backtest.py."""
 from __future__ import annotations
 
 from dataclasses import dataclass

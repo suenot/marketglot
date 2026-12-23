@@ -25,7 +25,6 @@
 
 ```
 orderbook_encoder/
-  pyproject.toml          # готов
   configs/default.yaml    # готов
   warehouse/client.py     # агент data-pipeline
   book/book.py            # агент data-pipeline
@@ -38,7 +37,7 @@ orderbook_encoder/
   tests/                  # оба агента, файлы не пересекаются
 ```
 
-Только stdlib + deps из pyproject (numpy, pandas, pyarrow, torch, pyyaml, sklearn).
+Только stdlib + deps из корневого pyproject (numpy, pandas, pyarrow, torch, pyyaml, sklearn).
 Для скачивания — `urllib.request` (requests не в зависимостях).
 
 ## Контракты
@@ -135,7 +134,7 @@ matrix) — формат как у соседних проектов.
 ## Тесты
 
 pytest, без сети, синтетические данные. Прогон:
-`../token_first_transformer/.venv/bin/python -m pytest tests/ -x -q`
+`pytest orderbook_encoder/tests -x -q`
 из корня `orderbook_encoder` (в этой виртуалке есть torch/pandas/pyarrow/pytest;
 свою .venv не создавать — torch тяжёлый).
 

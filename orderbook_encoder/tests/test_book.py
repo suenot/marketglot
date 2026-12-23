@@ -1,4 +1,4 @@
-from book.book import LocalBook
+from orderbook_encoder.book.book import LocalBook
 
 
 def make_book():

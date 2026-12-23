@@ -5,8 +5,8 @@ from pathlib import Path
 import numpy as np
 import pyarrow.parquet as pq
 
-from tokenizer.delta_tokenizer import DeltaTokenizer
-from tokenizer.bucket_tokenizer import BucketTokenizer
+from token_first_transformer.tokenizer.delta_tokenizer import DeltaTokenizer
+from token_first_transformer.tokenizer.bucket_tokenizer import BucketTokenizer
 
 
 def _load_month(path: Path) -> dict[str, np.ndarray]:

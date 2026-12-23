@@ -1,7 +1,6 @@
 data:
   symbol: BTCUSDT
   timeframe: 1m
-  data_dir: data
   train_months: ["2023-02", "2025-06"]
   val_months: ["2025-07", "2025-10"]
   test_months: ["2025-11", "2026-02"]

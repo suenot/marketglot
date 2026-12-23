@@ -15,12 +15,8 @@ from torch.optim.lr_scheduler import CosineAnnealingLR
 
 from sklearn.metrics import f1_score
 
-from models.price_transformer import PriceTransformer
-
-
-def compute_class_weights(labels: list[int] | np.ndarray, num_classes: int = 3) -> list[float]:
-    counts = np.bincount(np.asarray(labels, dtype=np.int64), minlength=num_classes)
-    return (len(labels) / (num_classes * np.maximum(counts[:num_classes], 1))).tolist()
+from common.device import pick_device
+from token_first_transformer.models.price_transformer import PriceTransformer
 
 
 class ResumableRandomSampler(Sampler[int]):
@@ -70,10 +66,7 @@ class Trainer:
         torch.set_num_threads(max_threads)
         if torch.backends.mps.is_available():
             torch.set_num_threads(max_threads)
-        if device == "auto":
-            self.device = self._auto_device()
-        else:
-            self.device = device
+        self.device = pick_device(device)
 
         self.model = model.to(self.device)
         self.train_loader = train_loader
@@ -106,14 +99,6 @@ class Trainer:
         self._pending_rng: dict | None = None
         if resume_from is not None:
             self._load_checkpoint(Path(resume_from))
-
-    @staticmethod
-    def _auto_device() -> str:
-        if torch.backends.mps.is_available():
-            return "mps"
-        if torch.cuda.is_available():
-            return "cuda"
-        return "cpu"
 
     def train(self) -> list[dict]:
         for epoch in range(self.next_epoch, self.epochs + 1):

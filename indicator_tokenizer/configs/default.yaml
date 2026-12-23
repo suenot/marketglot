@@ -1,6 +1,5 @@
 data:
   symbol: BTCUSDT
-  data_dir: ../../w_trender/backtests/data
   train_months: ["2023-02", "2025-06"]
 
 indicators:

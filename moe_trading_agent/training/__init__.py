@@ -1,1 +1,1 @@
-from training.trainer import Trainer
+from moe_trading_agent.training.trainer import Trainer

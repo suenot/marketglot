@@ -42,26 +42,18 @@ token_first_transformer/
 ├── dataset/        # parquet loading, tokenizer fitting, windowing, labels (KlinesDataset)
 ├── models/         # PriceTransformer encoder + classification head
 ├── training/       # Trainer: AdamW + CosineAnnealing, class weights, early stopping
-├── backtest/       # sequential BacktestEngine with SL/TP/max-hold and commission
 ├── scripts/        # train / evaluate / backtest CLI entry points
 ├── configs/        # default.yaml (data splits, tokenizer, model, training, backtest)
 └── tests/          # unit + integration tests
 ```
 
+The backtest engine (stop-loss, take-profit, max hold, commission, slippage) is shared
+by all projects and lives in [`common/backtest.py`](../common/backtest.py).
+
 ## Quickstart
 
-Install with [uv](https://github.com/astral-sh/uv):
-
-```bash
-uv venv && uv pip install -e ".[dev]"
-```
-
-or with venv + pip:
-
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-```
+Install once from the repository root ([how](../README.md#quickstart)). The commands
+below run from this folder.
 
 Run the tests:
 
@@ -165,9 +157,8 @@ Set `training.checkpoint_every_steps` for a different save interval.
 Training uses AdamW with cosine annealing over up to 10 epochs (early stopping
 on weighted F1), device `auto` (MPS / CUDA / CPU). The backtest runs sequentially
 with `-0.5%` stop-loss, `+1.0%` take-profit, 60-candle max hold, and `0.04%`
-commission per side. `configs/default.yaml` points `data.data_dir` at the
-BTCUSDT parquet root (`data/`); override
-that path in a separate config when running on a Mac or another machine.
+commission per side. Candles are read from `MARKETGLOT_DATA` (default `<repo>/data`);
+`data.data_dir` in a config overrides it.
 
 Set `training.class_weighting: balanced` to use inverse-frequency loss weights
 from the training split's valid windows. The default `none` keeps unweighted
@@ -175,7 +166,7 @@ cross-entropy. Keep the same setting when resuming a checkpoint.
 
 ## Status
 
-Code complete; 61 tests pass. A BTCUSDT 1m run on 2026-09-25 used the
+Code complete. A BTCUSDT 1m run on 2026-09-25 used the
 chronological splits in `configs/default.yaml`. Its run manifest and durable
 checkpoints are kept on the data server, outside the repository.
 The full-history model reached weighted F1 0.4206 on validation and 0.4212 on

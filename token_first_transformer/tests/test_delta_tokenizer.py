@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from tokenizer.delta_tokenizer import DeltaTokenizer
+from token_first_transformer.tokenizer.delta_tokenizer import DeltaTokenizer
 
 
 def test_vocab_size():

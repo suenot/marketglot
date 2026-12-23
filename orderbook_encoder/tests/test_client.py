@@ -1,12 +1,11 @@
 import io
 import json
 import urllib.error
-from pathlib import Path
 
 import pytest
 
-from warehouse import client as client_mod
-from warehouse.client import WarehouseClient
+from orderbook_encoder.warehouse import client as client_mod
+from orderbook_encoder.warehouse.client import WarehouseClient
 
 
 class FakeResponse:

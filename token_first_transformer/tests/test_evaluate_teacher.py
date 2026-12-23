@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from scripts.evaluate_teacher import (
+from token_first_transformer.scripts.evaluate_teacher import (
     CRITERIA_ORDERS, LABELS, MODEL_ID, QUESTION, append_jsonl, canonical_bytes,
     ensemble_probabilities, expected_months, experiment_for_order,
     hourly_sample_positions, make_state, parse_choice, probability_scores,
@@ -84,14 +84,14 @@ def test_choice_schema_and_invalid_fallback_inputs():
 
 
 def test_teacher_abstains_on_bad_schema_and_timeout(monkeypatch):
-    monkeypatch.setattr("scripts.evaluate_teacher.request.urlopen",
+    monkeypatch.setattr("token_first_transformer.scripts.evaluate_teacher.request.urlopen",
                         lambda _request, timeout: io.BytesIO(b'{"answers":{}}'))
     assert query_teacher("http://127.0.0.1:8008/v1/systemone", "state", 1) == (1, None, "invalid_response")
 
     def timed_out(_request, timeout):
         raise TimeoutError()
 
-    monkeypatch.setattr("scripts.evaluate_teacher.request.urlopen", timed_out)
+    monkeypatch.setattr("token_first_transformer.scripts.evaluate_teacher.request.urlopen", timed_out)
     assert query_teacher("http://127.0.0.1:8008/v1/systemone", "state", 1) == (1, None, "timeout")
 
 
@@ -104,7 +104,7 @@ def test_http_request_preserves_criteria_order(monkeypatch, order):
         return io.BytesIO(b'{"answers":{"decision":{"type":"choice","choice":"FLAT",'
                           b'"probabilities":{"DOWN":0.2,"FLAT":0.6,"UP":0.2}}}}')
 
-    monkeypatch.setattr("scripts.evaluate_teacher.request.urlopen", respond)
+    monkeypatch.setattr("token_first_transformer.scripts.evaluate_teacher.request.urlopen", respond)
     assert query_teacher("http://127.0.0.1:8008/v1/systemone", "state", 1, order)[2] == "ok"
     assert list(json.loads(bodies[0])["questions"]["decision"]["criteria"]) == list(order)
     assert experiment_for_order({"question": QUESTION}, LABELS) == {"question": QUESTION}

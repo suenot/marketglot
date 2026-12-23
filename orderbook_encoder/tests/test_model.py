@@ -1,6 +1,6 @@
 import torch
 
-from models.orderbook_mlp import OrderbookEncoder, OrderbookClassifier
+from orderbook_encoder.models.orderbook_mlp import OrderbookEncoder, OrderbookClassifier
 
 
 def _make_classifier(input_dim=80, embedding_dim=64, num_classes=3):

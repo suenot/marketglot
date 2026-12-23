@@ -28,7 +28,7 @@
 
 - **Пересборка ноутбуков** из исходников: `python3 tasks/_build_all_notebooks.py` и `python3 tasks/_build_colab_notebook.py` (только `token_first_transformer`).
 
-- **Смоук-тесты** (виртуалка: `token_first_transformer/.venv/bin/python`):
+- **Смоук-тесты**:
 
   ```text
   python3 tasks/_smoke_test_notebook.py
