@@ -4,6 +4,13 @@ All notable changes to the marketglot research projects are recorded here.
 
 ## Unreleased
 
+## 0.3.4 - 2026-12-24
+
+### Fixed
+
+- The data server's address and SSH details are gone from `docs/data_sources.md`
+  and `footprint_encoder/SPEC.md`. Release 0.3.3 removed only one of the mentions.
+
 ## 0.3.3 - 2026-12-24
 
 ### Changed
