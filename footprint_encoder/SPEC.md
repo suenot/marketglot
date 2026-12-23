@@ -24,9 +24,8 @@ Footprints need *aggressor-signed* volume at price. Our raw data does **not**
 provide it directly:
 
 - **Trade ticks** exist on the public S3 (`{SYMBOL}/trades/{YYYY-MM-DD}.parquet`)
-  and on the server (`/mnt/second/trender/backtests/data/{SYMBOL}/trades/{date}.parquet`,
-  reachable via LAN rsync to `root@192.168.28.72 -p 4242`, or public
-  `89.179.247.80:22`). **But the trades schema is only**
+  and on the data server (`<data-root>/{SYMBOL}/trades/{date}.parquet`,
+  over rsync). **But the trades schema is only**
   `timestamp_ms:int64, price:float32, qty:float32` — there is **NO aggressor
   side**, and trades are **sparse** (~2k–4k rows/day for XRPUSDT, i.e. heavily
   downsampled). **Footprints therefore CANNOT be built from the trade side
@@ -365,8 +364,7 @@ matrix) — same format as the neighbouring projects.
 
 CLIs (argparse): `--config configs/default.yaml`, `--dates 2026-06-01:2026-06-09`
 (inclusive range) or `--dates 2026-06-09` (single day).
-- `download_data.py` — rsync from server (`root@192.168.28.72 -p 4242`, fallback
-  public `89.179.247.80:22`) or anonymous S3; fetches orderbook snapshot/delta +
+- `download_data.py` — rsync from the data server or anonymous S3; fetches orderbook snapshot/delta +
   daily trades.
 - `build_samples.py` — raw parquet → per-day footprint npz under
   `{samples_dir}/{symbol}/{exchange}/{date}.npz` (keys
