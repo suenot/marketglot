@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import glob
+import os
 import sys
 from pathlib import Path
 
@@ -20,7 +21,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repo root
 from kronos_baseline.kronos_signal import KronosSignal, classify_return, CLASS_NAMES
 
-DEFAULT_DATA_ROOT = "/Users/suenot/projects/w_trading/w_trender/backtests/data"
+DEFAULT_DATA_ROOT = os.environ.get("MARKETGLOT_DATA", "data")
 
 
 def load_klines(data_root: str, symbol: str, granularity: str = "klines_1m") -> pd.DataFrame:
