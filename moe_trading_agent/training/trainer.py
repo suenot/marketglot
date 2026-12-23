@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import torch
@@ -8,17 +7,8 @@ import torch.nn as nn
 from sklearn.metrics import f1_score
 from torch.utils.data import DataLoader, Subset
 
-from models.moe_model import MoETradingModel
-
-
-def get_device() -> torch.device:
-    """Auto-detect best available device: MPS > CUDA > CPU."""
-    if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
-        return torch.device("mps")
-    elif torch.cuda.is_available():
-        return torch.device("cuda")
-    else:
-        return torch.device("cpu")
+from common.device import pick_device
+from moe_trading_agent.models.moe_model import MoETradingModel
 
 
 class Trainer:
@@ -36,7 +26,7 @@ class Trainer:
         patience: int = 3,
         checkpoint_dir: str = "checkpoints",
     ) -> None:
-        self.device = device or get_device()
+        self.device = torch.device(device or pick_device())
         self.model = model.to(self.device)
         self.train_loader = train_loader
         self.val_loader = val_loader

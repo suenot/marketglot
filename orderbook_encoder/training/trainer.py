@@ -10,7 +10,6 @@ writes artifacts to ``{artifacts_dir}/run_YYYYMMDD_HHMMSS/``:
 from __future__ import annotations
 
 import json
-from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
@@ -21,31 +20,12 @@ from torch.optim import AdamW
 from torch.utils.data import DataLoader
 from sklearn.metrics import classification_report, confusion_matrix
 
-from dataset.orderbook_dataset import OrderbookDataset, build_splits
-from models.orderbook_mlp import OrderbookEncoder, OrderbookClassifier
+from common.device import pick_device
+from common.training import compute_class_weights
+from orderbook_encoder.dataset.orderbook_dataset import OrderbookDataset, build_splits
+from orderbook_encoder.models.orderbook_mlp import OrderbookEncoder, OrderbookClassifier
 
 TARGET_NAMES = ["DOWN", "FLAT", "UP"]
-
-
-def compute_class_weights(labels: list[int], num_classes: int = 3) -> list[float]:
-    """Weights inversely proportional to class frequency in ``labels``."""
-    counts = Counter(labels)
-    total = max(len(labels), 1)
-    weights = []
-    for c in range(num_classes):
-        cnt = counts.get(c, 1)
-        weights.append(total / (num_classes * cnt))
-    return weights
-
-
-def _auto_device(device: str) -> str:
-    if device != "auto":
-        return device
-    if torch.backends.mps.is_available():
-        return "mps"
-    if torch.cuda.is_available():
-        return "cuda"
-    return "cpu"
 
 
 def _train_labels(ds: OrderbookDataset) -> list[int]:
@@ -90,7 +70,7 @@ def train(cfg: dict) -> dict:
 
     tcfg = cfg["training"]
     mcfg = cfg["model"]
-    device = _auto_device(tcfg["device"])
+    device = pick_device(tcfg["device"])
     batch_size = tcfg["batch_size"]
 
     train_dl = DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=0)

@@ -2,10 +2,9 @@ import numpy as np
 import pytest
 import pyarrow as pa
 import pyarrow.parquet as pq
-from pathlib import Path
-from dataset.klines_dataset import (KlinesDataset, fit_tokenizers, make_split,
+from token_first_transformer.dataset.klines_dataset import (KlinesDataset, fit_tokenizers, make_split,
                                     save_tokenizers, load_tokenizers)
-from scripts.train import configured_class_weights
+from token_first_transformer.scripts.train import configured_class_weights
 
 
 @pytest.fixture

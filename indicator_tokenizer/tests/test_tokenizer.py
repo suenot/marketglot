@@ -1,7 +1,6 @@
 import numpy as np
 import pytest
-from pathlib import Path
-from indicators.tokenizer import IndicatorTokenizer, FixedBoundaries, QuantileBoundaries
+from indicator_tokenizer.indicators.tokenizer import IndicatorTokenizer, FixedBoundaries, QuantileBoundaries
 
 
 def test_fixed_boundaries_encode():
@@ -48,7 +47,7 @@ def test_indicator_tokenizer_fit_and_encode():
         "low": (30000 + np.cumsum(rng.standard_normal(n) * 5) - 5).astype(np.float32),
         "volume": (np.abs(rng.standard_normal(n)) * 100 + 50).astype(np.float32),
     }
-    from indicators.computer import IndicatorComputer
+    from indicator_tokenizer.indicators.computer import IndicatorComputer
     comp = IndicatorComputer()
     indicators = comp.compute_all(ohlcv)
 
@@ -69,7 +68,7 @@ def test_indicator_tokenizer_save_load(tmp_path):
         "low": (30000 + np.cumsum(rng.standard_normal(n) * 5) - 5).astype(np.float32),
         "volume": (np.abs(rng.standard_normal(n)) * 100 + 50).astype(np.float32),
     }
-    from indicators.computer import IndicatorComputer
+    from indicator_tokenizer.indicators.computer import IndicatorComputer
     comp = IndicatorComputer()
     indicators = comp.compute_all(ohlcv)
 
@@ -95,7 +94,7 @@ def test_indicator_tokenizer_vocab_sizes():
         "low": (30000 + np.cumsum(rng.standard_normal(n) * 5) - 5).astype(np.float32),
         "volume": (np.abs(rng.standard_normal(n)) * 100 + 50).astype(np.float32),
     }
-    from indicators.computer import IndicatorComputer
+    from indicator_tokenizer.indicators.computer import IndicatorComputer
     comp = IndicatorComputer()
     indicators = comp.compute_all(ohlcv)
     tok.fit(indicators)

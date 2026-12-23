@@ -37,7 +37,7 @@ def _create_mock_parquet(tmpdir, n_rows=500, base_price=30000.0):
 def mock_dataset(tmp_path):
     """Create a MoEDataset with mock parquet data."""
     parquet_path = _create_mock_parquet(str(tmp_path))
-    from dataset.moe_dataset import MoEDataset
+    from moe_trading_agent.dataset.moe_dataset import MoEDataset
     return MoEDataset(
         file_paths=[parquet_path],
         seq_len=128,
@@ -78,7 +78,7 @@ def test_labels_valid(mock_dataset):
 
 
 def test_chronological_splits_and_frozen_boundaries(tmp_path):
-    from dataset.moe_dataset import MoEDataset
+    from moe_trading_agent.dataset.moe_dataset import MoEDataset
     path = _create_mock_parquet(str(tmp_path))
     ds = MoEDataset([path], seq_len=64, horizon=10, train_fraction=0.6)
     train, val, test = ds.split_ranges(0.2)
@@ -95,7 +95,7 @@ def test_chronological_splits_and_frozen_boundaries(tmp_path):
 
 
 def test_up_is_class_two(tmp_path):
-    from dataset.moe_dataset import MoEDataset
+    from moe_trading_agent.dataset.moe_dataset import MoEDataset
     path = _create_mock_parquet(str(tmp_path))
     ds = MoEDataset([path], seq_len=64, horizon=10)
     ds.close[64 + 10 - 1] = ds.close[63] * 1.01

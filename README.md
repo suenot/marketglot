@@ -1,6 +1,6 @@
 # marketglot — Polyglot Neural Models for the Market
 
-> A collection of small, self-contained neural-network models that learn to read
+> A collection of small neural-network models that learn to read
 > the market through different **modalities** — candlestick token streams,
 > technical-indicator tokens, and L2 order-book microstructure — and predict
 > short-horizon price direction (**UP / FLAT / DOWN**).
@@ -16,11 +16,10 @@
 
 ## What is this?
 
-**marketglot** is a **research monorepo**. Each subdirectory is an independent,
-self-contained PyTorch project that explores one architectural idea for turning
-raw market data into a directional trading signal. They share conventions (data
-format, device, 3-class target) but can be developed, tested, and trained in
-isolation.
+**marketglot** is a **research monorepo**. Each project directory explores one
+architectural idea for turning raw market data into a directional trading signal.
+The projects are installed and tested together and share the data format, the
+3-class target and the backtest; each one is trained on its own.
 
 The guiding idea: treat the market as a **language**. Discretize price deltas,
 volatility, volume, and indicators into tokens — a "market vocabulary" — and let
@@ -62,17 +61,17 @@ denoising instead of autoregression, for higher local throughput. See
 
 ## The projects
 
-| # | Project | Idea | Tests | Status |
-|---|---------|------|:-----:|--------|
-| 1 | [`token_first_transformer`](token_first_transformer/) | Discretize price deltas / vol / volume into tokens, train a small transformer classifier | 61 | ✅ Code complete · first held-out trading result negative |
-| 2 | [`indicator_tokenizer`](indicator_tokenizer/) | Quantile-bucketize technical indicators (RSI, MACD, BB %B, ATR, VR, PVS) into per-indicator vocabularies | 15 | ✅ Code complete · boundaries fitted |
-| 3 | [`late_fusion_agent`](late_fusion_agent/) | Train one model per modality, fuse their logits with a lightweight meta-model | 14 | ✅ Code complete |
-| 4 | [`orderbook_encoder`](orderbook_encoder/) | Reconstruct the L2 book from warehouse snapshots+deltas, encode top-20 levels with a deep MLP → 64-dim embedding | 49 | ✅ Code complete · smoke-trained on real data |
-| 5 | [`multimodal_encoder`](multimodal_encoder/) | One end-to-end transformer over candle **and** indicator tokens via separate encoders + fusion | 9 | ✅ Code complete |
-| 6 | [`moe_trading_agent`](moe_trading_agent/) | Mixture-of-Experts transformer with sparse top-k routing and load-balancing loss | 21 | ✅ Code complete |
-| 7 | [`diffusion_orderbook`](diffusion_orderbook/) | Diffusion model over order-book microstructure, conditioned on price-action context; inpainting-based forecasting | — | 📐 Design ([SPEC](diffusion_orderbook/SPEC.md)) |
-| 8 | [`transformer_diffusion_fusion`](transformer_diffusion_fusion/) | Transformer context + diffusion decoder + decision head (most complex) | — | 📐 Design ([SPEC](transformer_diffusion_fusion/SPEC.md)) |
-| 9 | [`footprint_encoder`](footprint_encoder/) | Footprint / cluster-chart modality — volume-at-price per bar split by aggressor side (buy/sell), encoded over a bar sequence | — | 📐 Design ([SPEC](footprint_encoder/SPEC.md)) |
+| # | Project | Idea | Status |
+|---|---------|------|--------|
+| 1 | [`token_first_transformer`](token_first_transformer/) | Discretize price deltas / vol / volume into tokens, train a small transformer classifier | ✅ Code complete · first held-out trading result negative |
+| 2 | [`indicator_tokenizer`](indicator_tokenizer/) | Quantile-bucketize technical indicators (RSI, MACD, BB %B, ATR, VR, PVS) into per-indicator vocabularies | ✅ Code complete · boundaries fitted |
+| 3 | [`late_fusion_agent`](late_fusion_agent/) | Train one model per modality, fuse their logits with a lightweight meta-model | ✅ Code complete |
+| 4 | [`orderbook_encoder`](orderbook_encoder/) | Reconstruct the L2 book from warehouse snapshots+deltas, encode top-20 levels with a deep MLP → 64-dim embedding | ✅ Code complete · smoke-trained on real data |
+| 5 | [`multimodal_encoder`](multimodal_encoder/) | One end-to-end transformer over candle **and** indicator tokens via separate encoders + fusion | ✅ Code complete |
+| 6 | [`moe_trading_agent`](moe_trading_agent/) | Mixture-of-Experts transformer with sparse top-k routing and load-balancing loss | ✅ Code complete |
+| 7 | [`diffusion_orderbook`](diffusion_orderbook/) | Diffusion model over order-book microstructure, conditioned on price-action context; inpainting-based forecasting | 📐 Design ([SPEC](diffusion_orderbook/SPEC.md)) |
+| 8 | [`transformer_diffusion_fusion`](transformer_diffusion_fusion/) | Transformer context + diffusion decoder + decision head (most complex) | 📐 Design ([SPEC](transformer_diffusion_fusion/SPEC.md)) |
+| 9 | [`footprint_encoder`](footprint_encoder/) | Footprint / cluster-chart modality — volume-at-price per bar split by aggressor side (buy/sell), encoded over a bar sequence | 📐 Design ([SPEC](footprint_encoder/SPEC.md)) |
 
 Full per-project descriptions and the dependency graph live in
 [`projects.md`](projects.md). The diffusion direction is written up in
@@ -98,10 +97,13 @@ marketglot/
 ├── kaggle_notebooks/          ← Kaggle kernel metadata + generated notebooks
 ├── tasks/                     ← notebook generators & smoke-test scripts
 │
+├── pyproject.toml             ← one install, one version, one test run for everything
+├── common/                    ← shared code: data paths, candle download, device, backtest
+│
 ├── token_first_transformer/   ┐
 ├── indicator_tokenizer/       │
-├── late_fusion_agent/         │ implemented projects — one self-contained
-├── orderbook_encoder/         │ PyTorch project per dir (code · configs · tests · notebook)
+├── late_fusion_agent/         │ implemented projects, one per directory
+├── orderbook_encoder/         │ (code · configs · tests · notebook)
 ├── multimodal_encoder/        │
 ├── moe_trading_agent/         ┘
 │
@@ -116,7 +118,6 @@ Each project directory follows the same shape:
 
 ```
 <project>/
-├── pyproject.toml             ← dependencies (installable with uv / pip)
 ├── README.md                  ← what it does, how to run
 ├── configs/                   ← YAML hyperparameters
 ├── dataset/  models/  training/ (or scripts/)   ← source modules
@@ -130,7 +131,7 @@ Each project directory follows the same shape:
 
 | Modality | Source | Notes |
 |----------|--------|-------|
-| OHLCV klines (1m) | Local `w_trender/backtests/data/` | `YYYY-MM.parquet` per symbol, 262 symbols (~43 GB). |
+| OHLCV klines (1m) | Public Binance archive, `python -m common.download_klines` | `<SYMBOL>/klines_1m/YYYY-MM.parquet` in `MARKETGLOT_DATA` (default `data/`), checked against the published SHA-256. |
 | L2 order book | Prod warehouse API — `warehouse.marketmaker.cc` (anonymous S3) | Hourly snapshot + delta parquet; live collector since **2026-06-01**. Deep history via [CryptoHFTData](https://cryptohftdata.com). |
 | Trades | Warehouse `{SYMBOL}/trades/*.parquet` (S3 / server) | Schema `timestamp_ms, price, qty` — **no aggressor side**, sparse. Footprint buy/sell volume is therefore inferred from L2-delta order flow (see `footprint_encoder/SPEC.md`). |
 
@@ -144,29 +145,26 @@ data** so they run out-of-the-box without any external dependency. See
 
 ## Quickstart
 
-Each project is independent. Pick one, install its dependencies, run its tests:
+One install covers every project:
 
 ```bash
-cd orderbook_encoder
-
-# with uv (recommended)
-uv venv && uv pip install -e ".[dev]"
-
-# …or with stdlib venv + pip
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-
-# run the test suite
-pytest -q
+uv venv && uv pip install -e ".[dev]"    # or: python3 -m venv .venv, then pip install -e ".[dev]"
+source .venv/bin/activate
+pytest                                   # all projects, offline, synthetic data
 ```
 
-Training is driven by per-project configs and entry points, e.g.:
+Download candles, then train and backtest from a project folder:
 
 ```bash
-python scripts/download_data.py   # fetch real data (orderbook_encoder)
-python scripts/build_samples.py   # reconstruct book → npz samples
-python scripts/train.py --config configs/smoke.yaml
+python -m common.download_klines --symbol BTCUSDT --start 2023-02 --end 2026-02
+
+cd token_first_transformer
+python scripts/train.py    --config configs/default.yaml
+python scripts/backtest.py --config configs/default.yaml --checkpoint checkpoints/best.pt
 ```
+
+Candles go to `data/` in the repository root. Set `MARKETGLOT_DATA` to keep them elsewhere.
+The order book project has its own data steps, see its [README](orderbook_encoder/README.md).
 
 Conventions shared across projects: **PyTorch ≥ 2.1**, **Python ≥ 3.11**,
 device **MPS / CUDA / CPU** (auto), float32, parquet inputs.
@@ -189,11 +187,12 @@ See [`docs/colab.md`](docs/colab.md) and [`kaggle_notebooks/`](kaggle_notebooks/
 
 This is **active research**, and honesty matters more than a green badge:
 
-- **Code & tests:** all six implemented projects are code-complete with passing
-  unit tests (169 tests, and 5 more in `kronos_baseline`).
-- **Training:** mostly **not done**. `orderbook_encoder` has been *smoke-trained*
-  on a single real day (XRPUSDT/bybit) and `late_fusion_agent` ran a smoke-test
-  on Kaggle (synthetic data, CPU) — neither produced meaningful metrics.
+- **Code & tests:** all six implemented projects are code-complete, and their tests run
+  in CI on every change.
+- **Training:** only `token_first_transformer` is trained on real history (BTCUSDT,
+  29 months), and its backtest loses money after costs. `orderbook_encoder` had a smoke
+  run on one real day, `late_fusion_agent` one on synthetic data. The other models are
+  **not trained**.
 - **Not production:** no live trading, no validated edge, no risk management.
 
 Treat results and architectures here as **experiments to learn from**, not

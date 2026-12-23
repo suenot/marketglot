@@ -35,8 +35,8 @@ def _create_mock_parquet(tmpdir, n_rows=500, base_price=30000.0):
 
 def test_full_pipeline():
     """Mock parquet -> dataset -> model forward -> loss backward -> verify shapes."""
-    from dataset.moe_dataset import MoEDataset
-    from models.moe_model import MoETradingModel
+    from moe_trading_agent.dataset.moe_dataset import MoEDataset
+    from moe_trading_agent.models.moe_model import MoETradingModel
 
     with tempfile.TemporaryDirectory() as tmpdir:
         parquet_path = _create_mock_parquet(tmpdir)

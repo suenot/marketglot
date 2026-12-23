@@ -20,11 +20,11 @@ at it (the wrapper also auto-detects a sibling `../Kronos`):
 git clone https://github.com/shiyu-coder/Kronos
 export KRONOS_PATH=/abs/path/to/Kronos
 
-# deps (torch, pandas, pyarrow, einops, huggingface_hub, safetensors, tqdm)
-uv venv && uv pip install -e ".[dev]"
+# from the marketglot root; the extra adds einops, huggingface_hub, safetensors, tqdm
+uv venv && uv pip install -e ".[dev,kronos]"
 ```
 
-You can also just reuse the Kronos checkout's own venv — it already has everything.
+To reuse the Kronos checkout's own venv, install marketglot into it with the same command.
 
 ## Use
 

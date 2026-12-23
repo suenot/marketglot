@@ -1,6 +1,6 @@
 """Tests for MoETradingModel."""
 import torch
-from models.moe_model import MoETradingModel
+from moe_trading_agent.models.moe_model import MoETradingModel
 
 
 def _make_batch(batch_size=4, seq_len=128):

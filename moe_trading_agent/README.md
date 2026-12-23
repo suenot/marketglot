@@ -65,12 +65,10 @@ moe_trading_agent/
 
 ## Quickstart
 
-```bash
-# install (uv) ...
-uv sync --extra dev
-# ... or venv + pip
-python -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]"
+Install once from the repository root ([how](../README.md#quickstart)). The commands
+below run from this folder.
 
+```bash
 # run tests
 pytest -q
 
@@ -83,7 +81,7 @@ Device is auto-selected (MPS > CUDA > CPU).
 
 ## Status
 
-Code complete, **21 tests pass**, **not trained** — no published checkpoint or
+Code complete, **not trained** — no published checkpoint or
 performance numbers yet.
 
 Part of the [marketglot](../README.md) monorepo.

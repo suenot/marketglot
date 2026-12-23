@@ -4,20 +4,18 @@ Usage: python scripts/train.py [--config configs/default.yaml]
 """
 from __future__ import annotations
 
-import sys
 import random
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
-import yaml
 import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
-from dataset.klines_dataset import KlinesDataset, make_split, save_tokenizers, load_tokenizers
-from training.trainer import Trainer, ResumableRandomSampler, compute_class_weights
-from models.price_transformer import PriceTransformer
+from common.config import load_config
+from common.training import compute_class_weights
+from token_first_transformer.dataset.klines_dataset import KlinesDataset, make_split, save_tokenizers, load_tokenizers
+from token_first_transformer.training.trainer import Trainer, ResumableRandomSampler
+from token_first_transformer.models.price_transformer import PriceTransformer
 
 
 def seed_all(seed: int) -> None:
@@ -47,8 +45,7 @@ def main():
     parser.add_argument("--resume", type=Path)
     args = parser.parse_args()
 
-    with open(args.config) as f:
-        cfg = yaml.safe_load(f)
+    cfg = load_config(args.config)
     seed_all(int(cfg["training"]["seed"]))
 
     data_dir = Path(cfg["data"]["data_dir"])

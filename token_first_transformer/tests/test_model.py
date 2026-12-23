@@ -1,6 +1,6 @@
 import torch
 import pytest
-from models.price_transformer import PriceTransformer
+from token_first_transformer.models.price_transformer import PriceTransformer
 
 
 def test_output_shape():

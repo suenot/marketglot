@@ -4,12 +4,11 @@ import torch
 import pytest
 import pyarrow as pa
 import pyarrow.parquet as pq
-from pathlib import Path
 
-from dataset.klines_dataset import KlinesDataset
-from models.price_transformer import PriceTransformer
-from backtest.engine import BacktestEngine
-from training.trainer import Trainer
+from token_first_transformer.dataset.klines_dataset import KlinesDataset
+from token_first_transformer.models.price_transformer import PriceTransformer
+from common.backtest import BacktestEngine
+from token_first_transformer.training.trainer import Trainer
 from torch.utils.data import DataLoader
 
 

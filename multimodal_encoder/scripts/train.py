@@ -1,16 +1,13 @@
 """Train multimodal encoder."""
 from __future__ import annotations
-import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-sys.path.append(str(Path(__file__).resolve().parent.parent.parent / "token_first_transformer"))
-sys.path.append(str(Path(__file__).resolve().parent.parent.parent / "indicator_tokenizer"))
 
-import yaml, torch
+import torch
 from torch.utils.data import DataLoader
-from dataset.multimodal_dataset import MultimodalDataset
-from models.multimodal_model import MultimodalEncoder
-from training.trainer import Trainer
+from common.config import load_config
+from multimodal_encoder.dataset.multimodal_dataset import MultimodalDataset
+from multimodal_encoder.models.multimodal_model import MultimodalEncoder
+from multimodal_encoder.training.trainer import Trainer
 
 
 def collate(batch):
@@ -27,7 +24,7 @@ def main():
     import argparse
     p = argparse.ArgumentParser(); p.add_argument("--config", default="configs/default.yaml")
     args = p.parse_args()
-    with open(args.config) as f: cfg = yaml.safe_load(f)
+    cfg = load_config(args.config)
 
     kd = Path(cfg["data"]["data_dir"]) / cfg["data"]["symbol"] / "klines_1m"
     s,e = cfg["data"]["train_months"]

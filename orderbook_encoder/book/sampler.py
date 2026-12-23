@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from book.book import LocalBook
+from orderbook_encoder.book.book import LocalBook
 
 # {HH}_snapshot.parquet.zst and {HH}_delta.parquet.zst[.N]
 _SNAPSHOT_RE = re.compile(r"^(\d{2})_snapshot\.parquet\.zst$")

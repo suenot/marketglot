@@ -143,7 +143,6 @@ through as `None` (so the model takes the unconditional / drop path).
 
 ```
 transformer_diffusion_fusion/
-  pyproject.toml                 # deps: torch, numpy, pyyaml, sklearn, pandas
   configs/default.yaml           # full run config (encoder, diffusion, head, training)
   configs/smoke.yaml             # tiny synthetic/CPU config for a smoke run
   fusion/context_encoder.py      # ContextEncoder: compose 1..N modality encoders -> c
@@ -156,7 +155,7 @@ transformer_diffusion_fusion/
   tests/                         # synthetic, no network
 ```
 
-Only stdlib + deps from `pyproject.toml` — same baseline as `orderbook_encoder`
+Only stdlib + deps from the root `pyproject.toml` — same baseline as `orderbook_encoder`
 and `diffusion_orderbook` (`torch`, `numpy`, `pyyaml`, `scikit-learn`,
 `pandas`), no exotic deps. Intra-project imports are relative to the project root
 (`from fusion.context_encoder import ContextEncoder`); cross-project imports name
@@ -458,7 +457,7 @@ project-1/4/7 weights). Run from the project root with the shared torch venv
 (as in `orderbook_encoder` / `diffusion_orderbook` — do not create a new heavy
 venv):
 
-`../token_first_transformer/.venv/bin/python -m pytest tests/ -x -q`
+`pytest transformer_diffusion_fusion/tests -x -q`
 
 - `test_context_encoder.py` — `ContextEncoder` with candle-only returns
   `c:(B,ctx_dim)`; with candle⊕indicator⊕footprint stub encoders the dim grows
