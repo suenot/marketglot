@@ -135,7 +135,7 @@ matrix) — формат как у соседних проектов.
 ## Тесты
 
 pytest, без сети, синтетические данные. Прогон:
-`/Users/suenot/projects/w_trading/w_training/token_first_transformer/.venv/bin/python -m pytest tests/ -x -q`
+`../token_first_transformer/.venv/bin/python -m pytest tests/ -x -q`
 из корня `orderbook_encoder` (в этой виртуалке есть torch/pandas/pyarrow/pytest;
 свою .venv не создавать — torch тяжёлый).
 

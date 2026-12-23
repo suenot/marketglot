@@ -60,7 +60,7 @@ w_training/indicator_tokenizer/
 - [ ] **Step 1: Create directory structure and files**
 
 ```bash
-cd /Users/suenot/projects/w_trading/w_training
+cd marketglot
 mkdir -p indicator_tokenizer/{configs,indicators,scripts,boundaries,tests}
 touch indicator_tokenizer/indicators/__init__.py
 touch indicator_tokenizer/tests/__init__.py
@@ -133,7 +133,7 @@ __pycache__/
 - [ ] **Step 2: Commit**
 
 ```bash
-cd /Users/suenot/projects/w_trading/w_training
+cd marketglot
 git add indicator_tokenizer/
 git commit -m "feat: scaffold indicator_tokenizer project"
 ```
@@ -237,7 +237,7 @@ def test_compute_all(ohlcv):
 - [ ] **Step 2: Run tests to verify they fail**
 
 ```bash
-cd /Users/suenot/projects/w_trading/w_training/indicator_tokenizer
+cd marketglot/indicator_tokenizer
 python -m pytest tests/test_computer.py -v
 ```
 
@@ -339,7 +339,7 @@ class IndicatorComputer:
 - [ ] **Step 4: Run tests**
 
 ```bash
-cd /Users/suenot/projects/w_trading/w_training/indicator_tokenizer
+cd marketglot/indicator_tokenizer
 python -m pytest tests/test_computer.py -v
 ```
 
@@ -485,7 +485,7 @@ def test_indicator_tokenizer_vocab_sizes():
 - [ ] **Step 2: Run tests to verify they fail**
 
 ```bash
-cd /Users/suenot/projects/w_trading/w_training/indicator_tokenizer
+cd marketglot/indicator_tokenizer
 python -m pytest tests/test_tokenizer.py -v
 ```
 
@@ -598,7 +598,7 @@ class IndicatorTokenizer:
 - [ ] **Step 4: Run tests**
 
 ```bash
-cd /Users/suenot/projects/w_trading/w_training/indicator_tokenizer
+cd marketglot/indicator_tokenizer
 python -m pytest tests/test_tokenizer.py -v
 ```
 
@@ -747,7 +747,7 @@ if __name__ == "__main__":
 - [ ] **Step 3: Verify scripts parse**
 
 ```bash
-cd /Users/suenot/projects/w_trading/w_training/indicator_tokenizer
+cd marketglot/indicator_tokenizer
 python -c "import ast; [ast.parse(open(f).read()) for f in ['scripts/fit.py', 'scripts/inspect.py']]; print('OK')"
 ```
 
@@ -767,7 +767,7 @@ This is a verification step, not code. Run the fit script to generate boundary f
 - [ ] **Step 1: Run fit.py**
 
 ```bash
-cd /Users/suenot/projects/w_trading/w_training/indicator_tokenizer
+cd marketglot/indicator_tokenizer
 pip install pyyaml pyarrow  # if needed
 python scripts/fit.py
 ```

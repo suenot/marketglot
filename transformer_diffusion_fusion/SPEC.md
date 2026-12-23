@@ -458,7 +458,7 @@ project-1/4/7 weights). Run from the project root with the shared torch venv
 (as in `orderbook_encoder` / `diffusion_orderbook` — do not create a new heavy
 venv):
 
-`/Users/suenot/projects/w_trading/w_training/token_first_transformer/.venv/bin/python -m pytest tests/ -x -q`
+`../token_first_transformer/.venv/bin/python -m pytest tests/ -x -q`
 
 - `test_context_encoder.py` — `ContextEncoder` with candle-only returns
   `c:(B,ctx_dim)`; with candle⊕indicator⊕footprint stub encoders the dim grows

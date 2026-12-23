@@ -4,6 +4,18 @@ All notable changes to the marketglot research projects are recorded here.
 
 ## Unreleased
 
+## 0.3.1 - 2026-12-23
+
+### Added
+
+- Link to the project site, marketglog.marketmaker.cc.
+
+### Fixed
+
+- Documentation: current test counts, the dependencies of `moe_trading_agent`
+  (projects 1 and 2), and commands that no longer point to a local folder of one
+  machine.
+
 ## 0.3.0 - 2026-09-26
 
 ### Added
