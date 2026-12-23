@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import glob
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -27,7 +28,7 @@ from kronos_baseline.kronos_signal import (
     KronosSignal, classify_return, CLASS_NAMES, DOWN, FLAT, UP,
 )
 
-DEFAULT_DATA_ROOT = "data"
+DEFAULT_DATA_ROOT = os.environ.get("MARKETGLOT_DATA", "data")
 MAJORS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT",
           "ADAUSDT", "AVAXUSDT", "LINKUSDT", "LTCUSDT", "TRXUSDT", "DOTUSDT"]
 

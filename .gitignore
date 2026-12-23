@@ -1,5 +1,5 @@
 # ──────────────────────────────────────────────────────────────
-#  w_training — repository ignore rules
+#  marketglot — repository ignore rules
 # ──────────────────────────────────────────────────────────────
 
 # Python bytecode / packaging
@@ -51,6 +51,7 @@ desktop.ini
 
 # Internal tooling / scratch
 .manager/
+tmp/
 
 # ──────────────────────────────────────────────────────────────
 #  Data, checkpoints & artifacts (re-downloadable / regenerated)

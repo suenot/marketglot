@@ -6,11 +6,12 @@ from __future__ import annotations
 
 import argparse
 import glob
+import os
 from pathlib import Path
 
 import pandas as pd
 
-DEFAULT_DATA_ROOT = "data"
+DEFAULT_DATA_ROOT = os.environ.get("MARKETGLOT_DATA", "data")
 
 
 def main() -> None:
