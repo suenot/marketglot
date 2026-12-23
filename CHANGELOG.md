@@ -4,6 +4,11 @@ All notable changes to the marketglot research projects are recorded here.
 
 ## Unreleased
 
+### Fixed
+
+- `moe_trading_agent`: training with the default config stopped at start, because `lr: 3e-4`
+  was read as text. It is now `3.0e-4`, and a test builds the optimizer from the config.
+
 ## 0.4.0 - 2026-12-24
 
 ### Added

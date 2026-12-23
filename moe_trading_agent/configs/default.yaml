@@ -11,7 +11,7 @@ model:
 
 training:
   batch_size: 32
-  lr: 3e-4
+  lr: 3.0e-4
   weight_decay: 0.01
   aux_loss_lambda: 0.01
   epochs: 50
