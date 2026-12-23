@@ -47,21 +47,19 @@ https://s3.warehouse.marketmaker.cc/warehouse-data/{SYMBOL}/orderbook/{exchange}
 
 ### Быстрый путь: rsync с сервера по локальной сети
 
-Если вы в одной сети с server1 (см. `w_server/docs/deployment.md`), данные можно
+Если вы в одной сети с сервером данных, их можно
 тянуть напрямую с диска сервера — на порядок быстрее, чем через публичный S3
 (~25 MB/с по LAN против ~1.5 MB/с через CDN):
 
 ```sh
-# server1: LAN 192.168.28.72 (публичный 89.179.247.80), SSH-порт по LAN — 4242
-rsync -a --exclude="*.part" -e "ssh -p 4242" \
+rsync -a --exclude="*.part" \
   <user>@<server>:<data-root>/XRPUSDT/orderbook/bybit/2026-06-05 \
   orderbook_encoder/data/raw/XRPUSDT/bybit/
 ```
 
-Корень данных на сервере: `/mnt/second/trender/backtests/data/` (тот же layout,
+Адрес сервера и корень данных в документации не публикуются (layout тот же,
 что и в S3: `{SYMBOL}/orderbook/{exchange}/{YYYY-MM-DD}/`). `*.part` — недокачанные
-файлы коллектора, исключать. С публичного IP порт 22 тоже работает (`ssh root@89.179.247.80`).
-
+файлы коллектора, исключать.
 ### Покрытие (на 2026-06-10)
 
 | Символ | Биржи | С |
