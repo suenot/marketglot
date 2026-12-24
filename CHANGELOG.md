@@ -32,10 +32,13 @@ All notable changes to the marketglot research projects are recorded here.
 - Indicators are computed on the continuous candle series. They used to start again in every
   128-candle window, which changed 4 to 17% of the indicator tokens.
 - `kronos_baseline`: `prepare_csv.py` exports the training split only. `--days` used to take the most
-  recent days, which put test months into finetuning. `evaluate.py` stops at the end of the test split
-  and no longer reads the holdout months.
+  recent days, which put test months into finetuning: a predictor finetuned on such a CSV has to be
+  trained again in a new `--out-dir`. `evaluate.py` reads the test split only, not the months around it.
 - `moe_trading_agent`: training with the default config stopped at start, because `lr: 3e-4`
   was read as text. It is now `3.0e-4`, and a test builds the optimizer from the config.
+  The embedding sizes follow the tokenizers of the config, so finer tokens no longer crash the model.
+- A price move equal to the threshold could get one label in training and another in the report
+  on NumPy 1. Every window now has one label, computed once.
 
 ## 0.4.0 - 2026-12-24
 

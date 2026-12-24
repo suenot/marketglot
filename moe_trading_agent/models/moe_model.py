@@ -58,16 +58,18 @@ class MoETradingModel(nn.Module):
         hidden_dim: int = 1024,
         dropout: float = 0.1,
         num_classes: int = 3,
+        delta_vocab_size: int = 122,
+        bucket_vocab_size: int = 10,
     ) -> None:
         super().__init__()
         self.seq_len = seq_len
         self.dim = dim
 
         # Candle encoder
-        # delta_emb(122, 64) + vol_emb(10, 16) + vb_emb(10, 16) = 96
-        self.delta_emb = nn.Embedding(122, 64)
-        self.vol_emb = nn.Embedding(10, 16)
-        self.vb_emb = nn.Embedding(10, 16)
+        # delta 64 + range 16 + volume 16 = 96
+        self.delta_emb = nn.Embedding(delta_vocab_size, 64)
+        self.vol_emb = nn.Embedding(bucket_vocab_size, 16)
+        self.vb_emb = nn.Embedding(bucket_vocab_size, 16)
         self.candle_proj = nn.Linear(96, 128)
 
         # Indicator encoder: 6 embeddings, each vocab_size -> 16, concat = 96

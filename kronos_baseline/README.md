@@ -60,8 +60,8 @@ KRONOS_PATH=../Kronos python kronos_baseline/scripts/evaluate.py \
     --out kronos_baseline/artifacts/eval.json
 ```
 
-It reads the last 6 months of the test split shared by all projects (`--max-files`,
-`--end`). Later months are the holdout and are never read by default.
+It reads the test split shared by all projects, 2025-11 to 2026-02 (`--start`, `--end`; `--max-files N`
+keeps only the last N months). Later months are the holdout and are never read by default.
 
 Zero-shot result on our crypto 1m data (480 windows × 12 symbols, horizon 60,
 ±0.15%): only a marginal edge — directional ≈0.58, 3-class 0.415 vs 0.379

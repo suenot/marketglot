@@ -11,14 +11,15 @@ from torch.utils.data import DataLoader
 
 from common.config import load_config
 from common.training import compute_class_weights
-from indicator_tokenizer.dataset import CandleIndicatorDataset, save_tokenizers
+from indicator_tokenizer.dataset import CandleIndicatorDataset, Tokenizers, save_tokenizers
 from moe_trading_agent.models.moe_model import MoETradingModel
 from moe_trading_agent.training.trainer import Trainer
 
 
-def build_model(cfg: dict) -> MoETradingModel:
-    return MoETradingModel(**cfg["model"], seq_len=cfg["sequence"]["length"])
-
+def build_model(cfg: dict, tokenizers: Tokenizers) -> MoETradingModel:
+    delta, volatility, *_ = tokenizers
+    return MoETradingModel(**cfg["model"], seq_len=cfg["sequence"]["length"],
+                           delta_vocab_size=delta.vocab_size, bucket_vocab_size=volatility.vocab_size)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -34,7 +35,7 @@ def main(argv: list[str] | None = None) -> None:
     save_tokenizers(train_ds.tokenizers, checkpoint_dir)
     print(f"Train windows: {len(train_ds):,}, val windows: {len(val_ds):,}")
 
-    model = build_model(cfg)
+    model = build_model(cfg, train_ds.tokenizers)
     print(f"Model parameters: {sum(p.numel() for p in model.parameters()):,}")
     Trainer(
         model,

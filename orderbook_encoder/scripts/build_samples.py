@@ -66,9 +66,13 @@ def main(argv: list[str] | None = None) -> None:
             continue
 
         day_dir = raw_dir / symbol / exchange / day
+        if not any(day_dir.glob("*_delta.parquet.zst*")):
+            print(f"  {day}: no raw data in {day_dir}" + (", kept the old samples" if out_path.exists() else ""))
+            continue
         result = sample_day(day_dir, depth=depth, interval_sec=interval_sec)
         if result is None:
-            print(f"  {day}: no valid samples")
+            print(f"  {day}: no valid samples" + (", removed the old ones" if out_path.exists() else ""))
+            out_path.unlink(missing_ok=True)
             continue
 
         np.savez_compressed(out_path, **result)

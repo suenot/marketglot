@@ -21,3 +21,13 @@ def test_train_evaluate_backtest(tmp_path, capsys):
     assert "always FLAT" in capsys.readouterr().out
     backtest.main(["--config", config, *checkpoint])
     assert "Trade Count" in capsys.readouterr().out
+
+
+def test_finer_tokens_fit_the_model(tmp_path, capsys):
+    """The embedding sizes follow the tokenizers of the config, not fixed numbers."""
+    config, checkpoints = shrink_config(CONFIG, tmp_path, {
+        **SMALL, "tokenizer": {"delta": {"step_pct": 0.01}, "bucket": {"n_bins": 16}},
+    })
+    train.main(["--config", config])
+    evaluate.main(["--config", config, "--checkpoint", str(checkpoints / "best_model.pt")])
+    assert "always FLAT" in capsys.readouterr().out

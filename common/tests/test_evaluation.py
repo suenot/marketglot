@@ -19,3 +19,10 @@ def test_report_compares_with_always_flat(capsys):
 def test_report_works_when_a_class_never_appears(capsys):
     print_report(labels=[0, 1], predictions=[0, 1])
     assert "UP" in capsys.readouterr().out
+
+
+def test_no_windows_give_no_predictions():
+    """A file shorter than one window makes an empty loader, not an error."""
+    predictions = predict_classes(lambda batch: batch, [])
+    assert predictions.shape == (0,)
+    assert np.issubdtype(predictions.dtype, np.integer)

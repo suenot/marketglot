@@ -41,8 +41,15 @@ def test_an_empty_range_is_an_error(tmp_path):
         _export(tmp_path)
 
 
-def test_the_evaluation_stops_at_the_end_of_the_test_split(tmp_path):
-    """The months after it are the holdout: nothing reads them by default."""
-    write_months(tmp_path / "data", ["2026-01", "2026-02", "2026-03"], n=100)
-    candles = evaluate.load_klines(str(tmp_path / "data"), "BTCUSDT", end=evaluate.LAST_MONTH, max_files=1)
-    assert candles["timestamp"].tolist() == [60 * i for i in range(100, 200)]
+def test_the_evaluation_reads_the_test_split_only(tmp_path):
+    """The months before it are validation, the months after it are the holdout."""
+    write_months(tmp_path / "data", ["2025-10", "2025-11", "2026-02", "2026-03"], n=100)
+    args = evaluate.parse_args(["--data-root", str(tmp_path / "data")])
+    candles = evaluate.load_symbol(args, "BTCUSDT")
+    assert candles["timestamp"].tolist() == [60 * i for i in range(100, 300)]
+
+
+def test_the_evaluation_can_read_fewer_months(tmp_path):
+    write_months(tmp_path / "data", ["2025-11", "2026-02"], n=100)
+    args = evaluate.parse_args(["--data-root", str(tmp_path / "data"), "--max-files", "1"])
+    assert evaluate.load_symbol(args, "BTCUSDT")["timestamp"].tolist() == [60 * i for i in range(100, 200)]

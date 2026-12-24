@@ -48,6 +48,9 @@ class OrderbookDataset(Dataset):
         horizon_us = horizon_sec * 1e6
         for path in npz_paths:
             with np.load(path) as data:
+                if "ts_us" not in data:
+                    raise ValueError(f"{path} was built before 0.5.0: rebuild it with "
+                                     "build_samples.py --force, or remove it if the raw data is gone")
                 ts = data["ts_us"].astype(np.int64)
                 feats = data["features"].astype(np.float32)
                 mid = data["mid"].astype(np.float64)

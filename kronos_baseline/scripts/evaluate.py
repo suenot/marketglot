@@ -27,8 +27,6 @@ from kronos_baseline.kronos_signal import (
     KronosSignal, classify_return, CLASS_NAMES, DOWN, FLAT, UP,
 )
 
-# The months after the test split are the holdout.
-LAST_MONTH = split_months("test")[1]
 MAJORS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT",
           "ADAUSDT", "AVAXUSDT", "LINKUSDT", "LTCUSDT", "TRXUSDT", "DOTUSDT"]
 
@@ -67,7 +65,9 @@ def build_windows(df, symbol, lookback, horizon, n_windows, rng):
     return out
 
 
-def main() -> None:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    # The months before the test split are validation, the months after it are the holdout.
+    first_month, last_month = split_months("test")
     ap = argparse.ArgumentParser(description="Evaluate Kronos baseline on marketglot klines")
     ap.add_argument("--data-root", default=data_root())
     ap.add_argument("--n-symbols", type=int, default=12)
@@ -78,15 +78,23 @@ def main() -> None:
     ap.add_argument("--threshold", type=float, default=0.15)
     ap.add_argument("--sample-count", type=int, default=5)
     ap.add_argument("--batch-size", type=int, default=16)
-    ap.add_argument("--end", default=LAST_MONTH, help="last month to load (default: %(default)s, the end of the test split)")
-    ap.add_argument("--max-files", type=int, default=6, help="how many monthly files to load, counted back from --end")
+    ap.add_argument("--start", default=first_month, help="first month to load (default: %(default)s, the start of the test split)")
+    ap.add_argument("--end", default=last_month, help="last month to load (default: %(default)s, the end of the test split)")
+    ap.add_argument("--max-files", type=int, default=0, help="load only the last N of these months (default: all)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--model", default="NeoQuasar/Kronos-small")
     ap.add_argument("--tokenizer", default="NeoQuasar/Kronos-Tokenizer-base")
     ap.add_argument("--device", default=None)
     ap.add_argument("--out", default=None)
-    args = ap.parse_args()
+    return ap.parse_args(argv)
 
+
+def load_symbol(args: argparse.Namespace, symbol: str) -> pd.DataFrame:
+    return load_klines(args.data_root, symbol, start=args.start, end=args.end, max_files=args.max_files)
+
+
+def main() -> None:
+    args = parse_args()
     rng = np.random.default_rng(args.seed)
     symbols = args.symbols or pick_symbols(args.data_root, args.n_symbols, args.seed)
     print(f"symbols ({len(symbols)}): {symbols}")
@@ -94,7 +102,7 @@ def main() -> None:
     windows = []
     for s in symbols:
         try:
-            df = load_klines(args.data_root, s, end=args.end, max_files=args.max_files)
+            df = load_symbol(args, s)
         except Exception as e:
             print(f"  skip {s}: {e}")
             continue

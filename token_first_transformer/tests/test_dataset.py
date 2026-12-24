@@ -133,3 +133,17 @@ def test_from_config_reads_the_months_of_the_split(tmp_path):
     val = KlinesDataset.from_config(cfg, "val", train.tokenizers)
     assert [path.stem for path in val.file_paths] == ["2025-02"]
     assert val.tokenizers == train.tokenizers
+
+
+def test_a_move_equal_to_the_threshold_has_one_label(tmp_path):
+    """NumPy 1 compares float32 scalars and arrays with a float in different precision."""
+    closes = np.full(20, 1000.0, dtype=np.float32)
+    closes[-1] = 1001.5
+    path = tmp_path / "2025-01.parquet"
+    pq.write_table(pa.table({
+        "timestamp": np.arange(20, dtype=np.int64) * 60, "open": closes, "high": closes + 1, "low": closes - 1,
+        "close": closes, "volume": np.arange(20, dtype=np.float32),
+    }), path)
+    ds = KlinesDataset([path], seq_len=10, target_horizon=10, target_threshold=0.0015)
+    assert len(ds) == 1
+    assert ds[0][3] == ds.labels()[0]

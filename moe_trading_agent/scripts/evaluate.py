@@ -33,7 +33,7 @@ def predict(cfg: dict, checkpoint: str | Path) -> tuple[CandleIndicatorDataset, 
     test_ds = CandleIndicatorDataset.from_config(cfg, "test", tokenizers)
 
     device = pick_device(cfg["training"]["device"])
-    model = build_model(cfg)
+    model = build_model(cfg, tokenizers)
     model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True)["model_state_dict"])
     model.to(device).eval()
 
@@ -45,7 +45,6 @@ def predict(cfg: dict, checkpoint: str | Path) -> tuple[CandleIndicatorDataset, 
 
     loader = DataLoader(test_ds, batch_size=cfg["training"]["batch_size"])
     return test_ds, predict_classes(logits_of, loader)
-
 
 
 def main(argv: list[str] | None = None) -> None:

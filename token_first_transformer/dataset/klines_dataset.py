@@ -126,18 +126,22 @@ class KlinesDataset:
         valid = invalid_prefix[candidate_starts + window - 1] == invalid_prefix[candidate_starts]
         self.sample_starts = candidate_starts[valid]
         self._len = len(self.sample_starts)
+        self._labels = self._label_windows()
 
-    def __len__(self) -> int:
-        return self._len
-
-    def labels(self) -> np.ndarray:
-        """Return labels for exactly the timestamp-valid training windows."""
+    def _label_windows(self) -> np.ndarray:
         ends = self.sample_starts + self.seq_len
         current_close = self.closes[ends - 1]
         target_close = self.closes[ends + self.target_horizon - 1]
         delta = (target_close - current_close) / current_close
         return np.where(delta > self.target_threshold, 2,
                         np.where(delta < -self.target_threshold, 0, 1))
+
+    def __len__(self) -> int:
+        return self._len
+
+    def labels(self) -> np.ndarray:
+        """Return the label of every window, the same ones the samples carry."""
+        return self._labels
 
     def __getitem__(self, idx: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, int]:
         start = int(self.sample_starts[idx])
@@ -159,15 +163,4 @@ class KlinesDataset:
         vb_ids = self.vb_tok.encode_batch(log_vol)
         vb_ids[0] = self.vb_tok.pad_id
 
-        target_close = self.closes[end + self.target_horizon - 1]
-        current_close = self.closes[end - 1]
-        delta = (target_close - current_close) / current_close
-
-        if delta > self.target_threshold:
-            label = 2
-        elif delta < -self.target_threshold:
-            label = 0
-        else:
-            label = 1
-
-        return delta_ids, vol_ids, vb_ids, label
+        return delta_ids, vol_ids, vb_ids, int(self._labels[idx])

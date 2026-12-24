@@ -54,6 +54,9 @@ KRONOS_PATH=../Kronos python kronos_baseline/finetune/run_finetune_mps.py \
 Each session finishes on its own (no manual kill needed) and saves; the next picks
 up where it left off. `--no-resume` starts fresh from pretrained Kronos.
 
+A resumed model keeps everything it has already seen. If `--out-dir` holds a predictor finetuned
+on a CSV exported before 0.5.0, it may have seen test months: start again in a new `--out-dir`.
+
 ## Notes
 
 - **Device**: auto MPS → CUDA → CPU; override with `--device`. `PYTORCH_ENABLE_MPS_FALLBACK=1`

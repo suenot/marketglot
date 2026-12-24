@@ -81,7 +81,7 @@ python scripts/build_samples.py --config configs/smoke.yaml --dates 2026-06-09
 python scripts/train.py        --config configs/smoke.yaml
 ```
 
-`--dates` accepts a single `YYYY-MM-DD` or an inclusive `START:END` range. `build_samples.py` skips existing `.npz` unless `--force`; `train.py` accepts `--epochs N` to override the config. Artifacts (`best.pt`, `config.json`, `test_metrics.json`) land in `artifacts/run_<timestamp>/`.
+`--dates` accepts a single `YYYY-MM-DD` or an inclusive `START:END` range. `build_samples.py` skips existing `.npz` unless `--force`, which also removes the file of a day that gives no valid samples (a day without raw data keeps its file); `train.py` accepts `--epochs N` to override the config. Artifacts (`best.pt`, `config.json`, `test_metrics.json`) land in `artifacts/run_<timestamp>/`.
 
 ## Status
 
