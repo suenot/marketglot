@@ -12,6 +12,7 @@
 |------|------------|
 | `<project_name>/` | Код, конфиги, тесты, **Colab-ноутбук** `<project_name>.ipynb` |
 | `common/` | Общий код: путь к данным, загрузка свечей, выбор устройства, веса классов, бэктест |
+| `baselines/` | Дешевые модели (LightGBM, линейные) на свечах, проверка walk-forward: есть ли сигнал после издержек |
 | `pyproject.toml` | Зависимости, версия и настройка тестов для всех проектов |
 | `docs/` | Документация (этот раздел) и черновые планы/спеки |
 | `tasks/` | Скрипты генерации Colab, смоук-тесты, заметки по задачам |
@@ -38,6 +39,7 @@ common <- token_first_transformer <- indicator_tokenizer <- late_fusion_agent
                                                          <- multimodal_encoder
                                                          <- moe_trading_agent
 common <- orderbook_encoder
+common <- baselines
 kronos_baseline (внешняя модель Kronos)
 ```
 

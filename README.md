@@ -73,6 +73,10 @@ denoising instead of autoregression, for higher local throughput. See
 | 8 | [`transformer_diffusion_fusion`](transformer_diffusion_fusion/) | Transformer context + diffusion decoder + decision head (most complex) | 📐 Design ([SPEC](transformer_diffusion_fusion/SPEC.md)) |
 | 9 | [`footprint_encoder`](footprint_encoder/) | Footprint / cluster-chart modality — volume-at-price per bar split by aggressor side (buy/sell), encoded over a bar sequence | 📐 Design ([SPEC](footprint_encoder/SPEC.md)) |
 
+**The bar for all of them** is [`baselines`](baselines/): LightGBM and linear models on the same
+candles, tested walk-forward over two years. They find no direction edge after costs, but they do
+predict the volatility of the next hour (R² 0.76 against 0.70 for the standard HAR model).
+
 Full per-project descriptions and the dependency graph live in
 [`projects.md`](projects.md). The diffusion direction is written up in
 [`docs/research/diffusion-llms.md`](docs/research/diffusion-llms.md).
@@ -99,6 +103,7 @@ marketglot/
 │
 ├── pyproject.toml             ← one install, one version, one test run for everything
 ├── common/                    ← shared code: data paths, candle download, device, backtest
+├── baselines/                 ← cheap models, walk-forward: is there a signal after costs?
 │
 ├── token_first_transformer/   ┐
 ├── indicator_tokenizer/       │
@@ -163,6 +168,13 @@ python scripts/train.py    --config configs/default.yaml
 python scripts/backtest.py --config configs/default.yaml --checkpoint checkpoints/best.pt
 ```
 
+Check what a cheap model gets from the same candles, in about a minute:
+
+```bash
+uv pip install -e ".[baselines]"
+python -m baselines.walk_forward          # from the repository root
+```
+
 Candles go to `data/` in the repository root. Set `MARKETGLOT_DATA` to keep them elsewhere.
 The order book project has its own data steps, see its [README](orderbook_encoder/README.md).
 
@@ -205,6 +217,7 @@ strategies to deploy.
 - [`projects.md`](projects.md) — detailed catalog of all nine projects
 - [`docs/research/diffusion-llms.md`](docs/research/diffusion-llms.md) — diffusion LMs & diffusion-for-markets (the diffusion direction)
 - [`docs/research/kronos.md`](docs/research/kronos.md) — analysis of Kronos (candles-as-language foundation model) & what to adopt
+- [`baselines/`](baselines/) — cheap models on candles, method and results
 - [`kronos_baseline/`](kronos_baseline/) — runnable baseline wrapping Kronos into a marketglot 3-class signal
 - [`docs/data_sources.md`](docs/data_sources.md) — where the data comes from
 - [`docs/repository.md`](docs/repository.md) — repository map (RU)
