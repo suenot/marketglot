@@ -12,9 +12,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import io
+import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from http.client import HTTPException
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
 import numpy as np
@@ -30,6 +33,8 @@ RAW_COLUMNS = [
     "open_time", "open", "high", "low", "close", "volume", "close_time",
     "quote_volume", "trades", "taker_buy_volume", "taker_buy_quote_volume", "ignore",
 ]
+ATTEMPTS = 8
+RETRY_SECONDS = 5
 
 
 def month_range(start: str, end: str) -> list[str]:
@@ -40,6 +45,29 @@ def to_microseconds(values: np.ndarray) -> np.ndarray:
     """Binance publishes milliseconds, and microseconds for spot since 2025."""
     values = values.astype(np.int64)
     return np.where(values < 10**14, values * 1000, values)
+
+
+def read_url(url: str) -> bytes:
+    """Content of a small file; a broken connection is tried again, a missing file is an error."""
+    for _ in range(ATTEMPTS):
+        try:
+            with urlopen(url, timeout=120) as response:
+                return response.read()
+        except HTTPError as error:
+            if error.code < 500:
+                raise
+        except (OSError, HTTPException):
+            pass
+        time.sleep(RETRY_SECONDS)
+    raise OSError(f"could not download {url}")
+
+
+def fetch_archive(url: str) -> tuple[bytes, str]:
+    """An archive that matches its published SHA-256, and that checksum."""
+    payload, expected = read_url(url), read_url(f"{url}.CHECKSUM").decode().split()[0]
+    if hashlib.sha256(payload).hexdigest() != expected:
+        raise ValueError(f"checksum mismatch for {url.rsplit('/', 1)[-1]}")
+    return payload, expected
 
 
 def parse_archive(payload: bytes) -> pa.Table:
@@ -63,12 +91,7 @@ def fetch_month(symbol: str, month: str, market: str, out_dir: Path) -> Path:
         return target
     name = f"{symbol}-1m-{month}.zip"
     url = f"{BASE_URL}/{MARKETS[market]}/monthly/klines/{symbol}/1m/{name}"
-    with urlopen(url, timeout=120) as response:
-        payload = response.read()
-    with urlopen(f"{url}.CHECKSUM", timeout=60) as response:
-        expected = response.read().decode().split()[0]
-    if hashlib.sha256(payload).hexdigest() != expected:
-        raise ValueError(f"checksum mismatch for {name}")
+    payload, expected = fetch_archive(url)
     table = parse_archive(payload).replace_schema_metadata(
         {"source": url, "sha256": expected, "market": market}
     )
