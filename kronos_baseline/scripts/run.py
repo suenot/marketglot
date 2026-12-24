@@ -10,30 +10,18 @@ realized class and directional match (a one-window sanity check, not an eval).
 from __future__ import annotations
 
 import argparse
-import glob
-import os
 
 import numpy as np
 import pandas as pd
 
+from common.config import data_root
+from kronos_baseline.klines import load_klines
 from kronos_baseline.kronos_signal import KronosSignal, classify_return, CLASS_NAMES
-
-DEFAULT_DATA_ROOT = os.environ.get("MARKETGLOT_DATA", "data")
-
-
-def load_klines(data_root: str, symbol: str, granularity: str = "klines_1m") -> pd.DataFrame:
-    files = sorted(glob.glob(f"{data_root}/{symbol}/{granularity}/*.parquet"))
-    if not files:
-        raise FileNotFoundError(f"no parquet under {data_root}/{symbol}/{granularity}")
-    df = pd.concat([pd.read_parquet(f) for f in files[-3:]], ignore_index=True)
-    df["timestamps"] = pd.to_datetime(df["timestamp"], unit="s")
-    return df
-
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Kronos baseline 3-class signal on marketglot klines")
     ap.add_argument("--symbol", default="BTCUSDT")
-    ap.add_argument("--data-root", default=DEFAULT_DATA_ROOT)
+    ap.add_argument("--data-root", default=data_root())
     ap.add_argument("--granularity", default="klines_1m")
     ap.add_argument("--lookback", type=int, default=400)
     ap.add_argument("--horizon", type=int, default=60)
@@ -46,7 +34,7 @@ def main() -> None:
     ap.add_argument("--device", default=None)
     args = ap.parse_args()
 
-    df = load_klines(args.data_root, args.symbol, args.granularity)
+    df = load_klines(args.data_root, args.symbol, args.granularity, max_files=3)
     n = len(df)
     end = (n - args.horizon) if args.start == "-1" else int(args.start)
     start = end - args.lookback
@@ -78,7 +66,7 @@ def main() -> None:
     print(f"last close      : {res.last_close:,.2f}")
     print(f"pred close (+{res.horizon}): {res.pred_close:,.2f}   ret={res.pred_return*100:+.3f}%")
     print(f"signal          : {res.label_name}")
-    print(f"class probs      : " + "  ".join(f"{k}={v:.2f}" for k, v in res.class_probs.items()))
+    print("class probs      : " + "  ".join(f"{k}={v:.2f}" for k, v in res.class_probs.items()))
 
     if have_future:
         act_close = float(fut["close"].iloc[-1])

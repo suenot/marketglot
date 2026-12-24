@@ -1,122 +1,57 @@
-#!/usr/bin/env python3
-"""Evaluate the MoE trading model on test data."""
+"""Evaluate the MoE trading model on the test months.
+
+Usage: python scripts/evaluate.py [--checkpoint checkpoints/best_model.pt] [--config configs/default.yaml]
+"""
 from __future__ import annotations
 
-import os
-import sys
+import argparse
+from pathlib import Path
 
+import numpy as np
 import torch
-import yaml
-from sklearn.metrics import classification_report
-from torch.utils.data import DataLoader, Subset
+from torch.utils.data import DataLoader
 
+from common.config import load_config
 from common.device import pick_device
-from moe_trading_agent.dataset.moe_dataset import MoEDataset
-from moe_trading_agent.models.moe_model import MoETradingModel
+from common.evaluation import predict_classes, print_report
+from indicator_tokenizer.dataset import CandleIndicatorDataset, load_tokenizers
+from moe_trading_agent.scripts.train import build_model
 
 
-def load_config(config_path: str) -> dict:
-    """Load YAML configuration."""
-    with open(config_path) as f:
-        return yaml.safe_load(f)
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", default="configs/default.yaml")
+    parser.add_argument("--checkpoint", default="checkpoints/best_model.pt")
+    return parser.parse_args(argv)
 
 
-def main(
-    config_path: str = "configs/default.yaml",
-    checkpoint_path: str | None = None,
-    data_dir: str | None = None,
-) -> None:
-    """Main evaluation entry point."""
-    config = load_config(config_path)
-    model_cfg = config["model"]
-    train_cfg = config["training"]
+def predict(cfg: dict, checkpoint: str | Path) -> tuple[CandleIndicatorDataset, np.ndarray]:
+    """Return the test windows and the class the checkpoint predicts for each."""
+    tokenizer = cfg["tokenizer"]
+    tokenizers = load_tokenizers(Path(checkpoint).parent, tokenizer["delta"]["range_pct"],
+                                 tokenizer["delta"]["step_pct"], tokenizer["bucket"]["n_bins"])
+    test_ds = CandleIndicatorDataset.from_config(cfg, "test", tokenizers)
 
-    # Device
-    device = torch.device(pick_device())
-    print(f"Using device: {device}")
+    device = pick_device(cfg["training"]["device"])
+    model = build_model(cfg, tokenizers)
+    model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True)["model_state_dict"])
+    model.to(device).eval()
 
-    # Find parquet files
-    if data_dir is None:
-        data_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
-    file_paths = [
-        os.path.join(data_dir, f)
-        for f in sorted(os.listdir(data_dir))
-        if f.endswith(".parquet")
-    ]
+    def logits_of(batch: tuple) -> torch.Tensor:
+        delta_ids, vol_ids, vb_ids, indicators, _ = batch
+        logits, _aux_loss = model(delta_ids.to(device), vol_ids.to(device), vb_ids.to(device),
+                                  {name: ids.to(device) for name, ids in indicators.items()})
+        return logits
 
-    if not file_paths:
-        print(f"No parquet files found in {data_dir}")
-        sys.exit(1)
+    loader = DataLoader(test_ds, batch_size=cfg["training"]["batch_size"])
+    return test_ds, predict_classes(logits_of, loader)
 
-    # Create dataset
-    if checkpoint_path is None:
-        checkpoint_path = os.path.join(
-            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-            "checkpoints", "best_model.pt"
-        )
-    dataset = MoEDataset(
-        file_paths=file_paths,
-        seq_len=model_cfg["seq_len"],
-        horizon=train_cfg["horizon"],
-        threshold=train_cfg["threshold"],
-        train_fraction=train_cfg["train_split"],
-        tokenizer_dir=os.path.dirname(checkpoint_path),
-    )
 
-    # Test split
-    _, _, test_range = dataset.split_ranges(train_cfg["val_split"])
-    test_dataset = Subset(dataset, test_range)
-
-    test_loader = DataLoader(
-        test_dataset,
-        batch_size=train_cfg["batch_size"],
-        shuffle=False,
-        num_workers=0,
-    )
-    print(f"Test set: {len(test_dataset)} samples")
-
-    # Build and load model
-    model = MoETradingModel(
-        seq_len=model_cfg["seq_len"],
-        num_experts=model_cfg["num_experts"],
-        top_k=model_cfg["top_k"],
-        num_layers=model_cfg["num_layers"],
-        num_heads=model_cfg["num_heads"],
-        dim=model_cfg["dim"],
-        hidden_dim=model_cfg["hidden_dim"],
-        dropout=model_cfg["dropout"],
-        num_classes=model_cfg["num_classes"],
-    ).to(device)
-
-    checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
-    model.load_state_dict(checkpoint["model_state_dict"])
-    print(f"Loaded checkpoint from epoch {checkpoint['epoch']} (F1: {checkpoint['val_f1']:.4f})")
-
-    # Evaluate
-    model.eval()
-    all_preds = []
-    all_labels = []
-
-    with torch.no_grad():
-        for batch in test_loader:
-            delta_ids, vol_ids, vb_ids, ind_dict, labels = batch
-            delta_ids = delta_ids.to(device)
-            vol_ids = vol_ids.to(device)
-            vb_ids = vb_ids.to(device)
-            ind_dict = {k: v.to(device) for k, v in ind_dict.items()}
-
-            logits, _ = model(delta_ids, vol_ids, vb_ids, ind_dict)
-            preds = logits.argmax(dim=-1)
-            all_preds.extend(preds.cpu().numpy())
-            all_labels.extend(labels.numpy())
-
-    target_names = ["DOWN", "FLAT", "UP"]
-    print("\nClassification Report:")
-    print(classification_report(all_labels, all_preds, target_names=target_names, zero_division=0))
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    test_ds, predictions = predict(load_config(args.config), args.checkpoint)
+    print_report(test_ds.labels(), predictions)
 
 
 if __name__ == "__main__":
-    config = sys.argv[1] if len(sys.argv) > 1 else "configs/default.yaml"
-    ckpt = sys.argv[2] if len(sys.argv) > 2 else None
-    data = sys.argv[3] if len(sys.argv) > 3 else None
-    main(config_path=config, checkpoint_path=ckpt, data_dir=data)
+    main()

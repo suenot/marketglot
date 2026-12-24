@@ -43,3 +43,9 @@ training:
   early_stop_patience: 3
   device: auto
   checkpoint_dir: checkpoints
+
+backtest:
+  commission: 0.0004
+  stop_loss: -0.005
+  take_profit: 0.01
+  max_hold: 60

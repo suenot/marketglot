@@ -56,11 +56,10 @@ prints a `classification_report` and confusion matrix.
 ```
 late_fusion_agent/
 ├── configs/        # default.yaml: data split, tokenizer, model & training dims
-├── dataset/        # FusionDataset: builds candle + indicator tokens and labels
 ├── models/         # IndicatorModel (B), MetaModel (meta)  [A comes from sibling]
 ├── training/       # FusionTrainer: 3-stage train_all()
-├── scripts/        # train.py, evaluate.py
-├── tests/          # dataset, model B, meta, integration
+├── scripts/        # train.py, evaluate.py, backtest.py
+├── tests/          # model B, meta, integration, scripts
 └── late_fusion_agent.ipynb
 ```
 
@@ -81,6 +80,7 @@ pytest -q
 # train full pipeline (A -> B -> meta), then evaluate on test months
 python scripts/train.py    --config configs/default.yaml
 python scripts/evaluate.py --config configs/default.yaml --checkpoint-dir checkpoints
+python scripts/backtest.py --config configs/default.yaml --checkpoint-dir checkpoints
 ```
 
 Training and evaluation read one-minute candles from `MARKETGLOT_DATA` (default

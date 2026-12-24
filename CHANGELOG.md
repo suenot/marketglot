@@ -4,6 +4,42 @@ All notable changes to the marketglot research projects are recorded here.
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-24
+
+### Added
+
+- Projects 3, 5 and 6 have `scripts/backtest.py` and the same evaluation report as project 1,
+  so all four can be compared by money and against "always FLAT".
+
+### Changed
+
+- Projects 3, 5 and 6 read candles and indicators through one dataset, `CandleIndicatorDataset`.
+  It labels, splits and drops windows with a gap in time exactly as project 1 does.
+  `moe_trading_agent` now gets the high-low range and log volume as its candle buckets.
+- ATR and MACD histogram are fractions of the close price. In dollars their bins followed the
+  price of BTC: in 2023-02 the lowest ATR bin held 41% of the candles instead of 17%.
+  The committed boundaries are fitted again on 2023-02 to 2025-06, so models trained on
+  indicator tokens before 0.5.0 have to be trained again.
+- Order book samples store `ts_us` in microseconds instead of `ts` in milliseconds.
+  Rebuild existing `.npz` files with `build_samples.py --force`.
+
+### Fixed
+
+- `orderbook_encoder`: a snapshot taken in the middle of an hour was applied at the start of that
+  hour, so samples could see the book up to 30 minutes ahead. Snapshots after a reconnect were ignored,
+  and a hole in the updates was filled with a stale book. The book is now rebuilt by update id.
+  On three real hours it gives 10,306 samples instead of 8,559, all equal to an independent replay.
+- Indicators are computed on the continuous candle series. They used to start again in every
+  128-candle window, which changed 4 to 17% of the indicator tokens.
+- `kronos_baseline`: `prepare_csv.py` exports the training split only. `--days` used to take the most
+  recent days, which put test months into finetuning: a predictor finetuned on such a CSV has to be
+  trained again in a new `--out-dir`. `evaluate.py` reads the test split only, not the months around it.
+- `moe_trading_agent`: training with the default config stopped at start, because `lr: 3e-4`
+  was read as text. It is now `3.0e-4`, and a test builds the optimizer from the config.
+  The embedding sizes follow the tokenizers of the config, so finer tokens no longer crash the model.
+- A price move equal to the threshold could get one label in training and another in the report
+  on NumPy 1. Every window now has one label, computed once.
+
 ## 0.4.0 - 2026-12-24
 
 ### Added

@@ -1,90 +1,51 @@
-"""Evaluate model on test set.
+"""Evaluate the price transformer on the test months.
 
 Usage: python scripts/evaluate.py --checkpoint checkpoints/best.pt [--config configs/default.yaml]
 """
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
-import torch
 import numpy as np
+import torch
 from torch.utils.data import DataLoader
-from sklearn.metrics import classification_report, confusion_matrix
 
 from common.config import load_config
 from common.device import pick_device
-from token_first_transformer.dataset.klines_dataset import KlinesDataset, make_split, load_tokenizers
-from token_first_transformer.models.price_transformer import PriceTransformer
+from common.evaluation import predict_classes, print_report
+from token_first_transformer.dataset.klines_dataset import KlinesDataset, load_tokenizers
+from token_first_transformer.scripts.train import build_model
 
 
-def main():
-    import argparse
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default="configs/default.yaml")
     parser.add_argument("--checkpoint", required=True)
-    args = parser.parse_args()
+    return parser.parse_args(argv)
 
-    cfg = load_config(args.config)
 
-    data_dir = Path(cfg["data"]["data_dir"])
-    test_files = make_split(data_dir, *cfg["data"]["test_months"],
-                            symbol=cfg["data"]["symbol"])
-    print(f"Test files: {len(test_files)}")
+def predict(cfg: dict, checkpoint: str | Path) -> tuple[KlinesDataset, np.ndarray]:
+    """Return the test windows and the class the checkpoint predicts for each."""
+    tokenizer = cfg["tokenizer"]
+    tokenizers = load_tokenizers(Path(checkpoint).parent, tokenizer["delta"]["range_pct"],
+                                 tokenizer["delta"]["step_pct"], tokenizer["bucket"]["n_bins"])
+    test_ds = KlinesDataset.from_config(cfg, "test", tokenizers)
 
-    seq_cfg = cfg["sequence"]
-    tok_cfg = cfg["tokenizer"]
-    model_cfg = cfg["model"]
-
-    test_ds = KlinesDataset(
-        test_files,
-        seq_len=seq_cfg["length"],
-        target_horizon=seq_cfg["target_horizon"],
-        target_threshold=seq_cfg["target_threshold"],
-        range_pct=tok_cfg["delta"]["range_pct"],
-        step_pct=tok_cfg["delta"]["step_pct"],
-        n_bins=tok_cfg["bucket"]["n_bins"],
-        tokenizers=load_tokenizers(Path(args.checkpoint).parent,
-                                   tok_cfg["delta"]["range_pct"],
-                                   tok_cfg["delta"]["step_pct"],
-                                   tok_cfg["bucket"]["n_bins"]),
-    )
-    test_dl = DataLoader(test_ds, batch_size=cfg["training"]["batch_size"], shuffle=False, num_workers=0)
-
-    model = PriceTransformer(
-        delta_vocab_size=model_cfg["delta_vocab_size"],
-        bucket_vocab_size=model_cfg["bucket_vocab_size"],
-        delta_emb_dim=model_cfg["delta_emb_dim"],
-        bucket_emb_dim=model_cfg["bucket_emb_dim"],
-        hidden_dim=model_cfg["hidden_dim"],
-        num_layers=model_cfg["num_layers"],
-        num_heads=model_cfg["num_heads"],
-        ffn_dim=model_cfg["ffn_dim"],
-        dropout=0.0,
-        num_classes=model_cfg["num_classes"],
-        seq_len=seq_cfg["length"],
-    )
-
-    ckpt = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
-    model.load_state_dict(ckpt["model_state_dict"])
     device = pick_device(cfg["training"]["device"])
-    model.to(device)
-    model.eval()
+    model = build_model(cfg)
+    model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True)["model_state_dict"])
+    model.to(device).eval()
 
-    all_preds, all_labels = [], []
-    with torch.no_grad():
-        for delta, vol, vb, labels in test_dl:
-            delta = delta.to(device)
-            vol = vol.to(device)
-            vb = vb.to(device)
-            logits = model(delta, vol, vb)
-            preds = logits.argmax(dim=-1).cpu().numpy()
-            all_preds.extend(preds)
-            all_labels.extend(labels.numpy())
+    loader = DataLoader(test_ds, batch_size=cfg["training"]["batch_size"])
+    return test_ds, predict_classes(lambda batch: model(*(ids.to(device) for ids in batch[:3])), loader)
 
-    print("\nClassification Report:")
-    print(classification_report(all_labels, all_preds, target_names=["DOWN", "FLAT", "UP"]))
-    print("Confusion Matrix:")
-    print(confusion_matrix(all_labels, all_preds))
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    test_ds, predictions = predict(load_config(args.config), args.checkpoint)
+    print_report(test_ds.labels(), predictions)
 
 
 if __name__ == "__main__":

@@ -32,19 +32,20 @@ https://s3.warehouse.marketmaker.cc/warehouse-data/{SYMBOL}/orderbook/{exchange}
 https://s3.warehouse.marketmaker.cc/warehouse-data/{SYMBOL}/orderbook/{exchange}/{YYYY-MM-DD}/{HH}_snapshot.parquet.zst
 ```
 
-Бывают ротации `{HH}_delta.parquet.zst.1`, `.2`, … (реконнект коллектора).
+Бывают ротации `.1`, `.2`, … у дельт и у снапшотов (реконнект коллектора), например `{HH}_delta.parquet.zst.1`.
 `.parquet.zst` — это обычный parquet с zstd-компрессией колонок, читается
 `pd.read_parquet()` напрямую.
 
 ### Модель хранения и схемы
 
-- **Снапшот** (раз в час, ~400 строк = 200 уровней на сторону):
+- **Снапшот** (раз в час, не обязательно в его начале, ~400 строк = 200 уровней на сторону):
   `ts:int64(ms), last_update_id, side(bid|ask), price, qty`.
 - **Дельты** (~500k строк/час, ~3–4 MB zst):
   `event_time:int64(ms), recv_time, first_update_id, final_update_id, side, price, qty`;
-  `qty=0` — уровень удалён.
-- **Книга на момент T** = последний снапшот ≤ T + проигрыш дельт по
-  (`event_time`, `final_update_id`) до T.
+  `qty=0` означает, что уровень удален.
+- **Книга на момент T** = последний снапшот ≤ T + проигрыш следующих за ним дельт по
+  (`event_time`, `final_update_id`) до T. Первая из них имеет `first_update_id` на единицу
+  больше `last_update_id` снапшота. Пропуск номера делает книгу неизвестной до нового снапшота.
 - Объём: ~85 MB/день на пару символ-биржа.
 
 ### Быстрый путь: rsync с сервера по локальной сети

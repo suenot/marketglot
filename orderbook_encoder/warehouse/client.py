@@ -121,7 +121,7 @@ class WarehouseClient:
     def _request_with_retry(call):
         """Run ``call`` retrying on 5xx HTTP errors and timeouts.
 
-        Up to three attempts with the pauses from ``_RETRY_PAUSES``. Returns
+        One attempt and up to three retries with the pauses from ``_RETRY_PAUSES``. Returns
         whatever ``call`` returns; re-raises the last error on exhaustion.
         """
         last_err: Exception | None = None

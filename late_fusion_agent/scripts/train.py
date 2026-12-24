@@ -1,64 +1,52 @@
-"""Train full late-fusion pipeline."""
+"""Train the two base models and the meta-model.
+
+Usage: python scripts/train.py [--config configs/default.yaml]
+"""
 from __future__ import annotations
+
+import argparse
 from pathlib import Path
 
-import torch
 from torch.utils.data import DataLoader
+
 from common.config import load_config
-from late_fusion_agent.dataset.fusion_dataset import FusionDataset
-from late_fusion_agent.training.fusion_trainer import FusionTrainer
+from indicator_tokenizer.dataset import CandleIndicatorDataset, collate, save_tokenizers
 from late_fusion_agent.models.indicator_model import IndicatorModel
+from late_fusion_agent.models.meta_model import MetaModel
+from late_fusion_agent.training.fusion_trainer import FusionTrainer
 from token_first_transformer.models.price_transformer import PriceTransformer
 
 
-def collate_fn(batch):
-    delta = torch.stack([torch.tensor(b[0]) for b in batch])
-    vol = torch.stack([torch.tensor(b[1]) for b in batch])
-    vb = torch.stack([torch.tensor(b[2]) for b in batch])
-    keys = list(batch[0][3].keys())
-    ind = [torch.stack([torch.tensor(b[3][k]) for b in batch]) for k in keys]
-    labels = torch.tensor([b[4] for b in batch])
-    return delta, vol, vb, ind, labels
+def build_models(cfg: dict) -> tuple[PriceTransformer, IndicatorModel, MetaModel]:
+    seq_len = cfg["sequence"]["length"]
+    return (PriceTransformer(**cfg["model_a"], seq_len=seq_len),
+            IndicatorModel(**cfg["model_b"], seq_len=seq_len),
+            MetaModel(**cfg["meta_model"]))
 
 
-def main():
-    import argparse
-    p = argparse.ArgumentParser()
-    p.add_argument("--config", default="configs/default.yaml")
-    args = p.parse_args()
 
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", default="configs/default.yaml")
+    args = parser.parse_args(argv)
     cfg = load_config(args.config)
+    training = cfg["training"]
+    checkpoint_dir = Path(training["checkpoint_dir"])
 
-    data_dir = Path(cfg["data"]["data_dir"])
-    klines = data_dir / cfg["data"]["symbol"] / "klines_1m"
-    s, e = cfg["data"]["train_months"]
-    train_files = sorted([f for f in klines.glob("*.parquet") if s <= f.stem <= e])
-    s, e = cfg["data"]["val_months"]
-    val_files = sorted([f for f in klines.glob("*.parquet") if s <= f.stem <= e])
-    print(f"Train: {len(train_files)}, Val: {len(val_files)}")
+    train_ds = CandleIndicatorDataset.from_config(cfg, "train")
+    val_ds = CandleIndicatorDataset.from_config(cfg, "val", train_ds.tokenizers)
+    save_tokenizers(train_ds.tokenizers, checkpoint_dir)
+    print(f"Train windows: {len(train_ds):,}, val windows: {len(val_ds):,}")
 
-    sc, tc = cfg["sequence"], cfg["tokenizer"]
-    train_ds = FusionDataset(train_files, seq_len=sc["length"], target_horizon=sc["target_horizon"], target_threshold=sc["target_threshold"], range_pct=tc["delta"]["range_pct"], step_pct=tc["delta"]["step_pct"], n_bins=tc["bucket"]["n_bins"])
-    fitted = (train_ds.delta_tok, train_ds.vol_tok, train_ds.vb_tok, train_ds.ind_tok, train_ds.comp)
-    val_ds = FusionDataset(val_files, seq_len=sc["length"], target_horizon=sc["target_horizon"], target_threshold=sc["target_threshold"], range_pct=tc["delta"]["range_pct"], step_pct=tc["delta"]["step_pct"], n_bins=tc["bucket"]["n_bins"], tokenizers=fitted)
-    checkpoint_dir = Path(cfg["training"]["checkpoint_dir"])
-    checkpoint_dir.mkdir(parents=True, exist_ok=True)
-    train_ds.vol_tok.save(checkpoint_dir / "volatility.npy")
-    train_ds.vb_tok.save(checkpoint_dir / "volume.npy")
-    train_ds.ind_tok.save(checkpoint_dir / "indicators")
-
-    bs = cfg["training"]["batch_size"]
-    train_dl = DataLoader(train_ds, batch_size=bs, shuffle=True, collate_fn=collate_fn, num_workers=0)
-    val_dl = DataLoader(val_ds, batch_size=bs, shuffle=False, collate_fn=collate_fn, num_workers=0)
-
-    ma = cfg["model_a"]
-    model_a = PriceTransformer(delta_vocab_size=ma["delta_vocab_size"], bucket_vocab_size=ma["bucket_vocab_size"], delta_emb_dim=ma["delta_emb_dim"], bucket_emb_dim=ma["bucket_emb_dim"], hidden_dim=ma["hidden_dim"], num_layers=ma["num_layers"], num_heads=ma["num_heads"], ffn_dim=ma["ffn_dim"], dropout=ma["dropout"], num_classes=ma["num_classes"], seq_len=sc["length"])
-
-    mb = cfg["model_b"]
-    model_b = IndicatorModel(vocab_sizes=mb["vocab_sizes"], emb_dim=mb["emb_dim"], hidden_dim=mb["hidden_dim"], num_layers=mb["num_layers"], num_heads=mb["num_heads"], ffn_dim=mb["ffn_dim"], dropout=mb["dropout"], num_classes=mb["num_classes"], seq_len=sc["length"])
-
-    tr = FusionTrainer(model_a, model_b, train_dl, val_dl, epochs_a=cfg["training"]["epochs_a"], epochs_b=cfg["training"]["epochs_b"], epochs_meta=cfg["training"]["epochs_meta"], lr=cfg["training"]["learning_rate"], weight_decay=cfg["training"]["weight_decay"], early_stop_patience=cfg["training"]["early_stop_patience"], device=cfg["training"]["device"], checkpoint_dir=Path(cfg["training"]["checkpoint_dir"]))
-    tr.train_all()
+    train_dl = DataLoader(train_ds, batch_size=training["batch_size"], shuffle=True, collate_fn=collate)
+    val_dl = DataLoader(val_ds, batch_size=training["batch_size"], collate_fn=collate)
+    FusionTrainer(
+        *build_models(cfg), train_dl, val_dl,
+        epochs_a=training["epochs_a"], epochs_b=training["epochs_b"], epochs_meta=training["epochs_meta"],
+        lr=training["learning_rate"], weight_decay=training["weight_decay"],
+        early_stop_patience=training["early_stop_patience"],
+        device=training["device"], checkpoint_dir=checkpoint_dir,
+    ).train_all()
 
 
 if __name__ == "__main__":
