@@ -144,9 +144,10 @@ Encodes the **footprint** (volume-at-price per bar, split by aggressive BUY vs S
 
 ### `baselines` — cheap models, the bar for every network
 
-**Status:** Implemented and run on 2024-03 to 2026-02. LightGBM and linear models on 29 candle features, and LightGBM with
-58 more features of order flow from Binance trades, tested walk-forward. No direction edge after costs with either;
-next-hour volatility is predictable (R² 0.76 against 0.71 for HAR), and order flow lowers its error by 1.8%. See
+**Status:** Implemented and run on 2024-03 to 2026-02. LightGBM and linear models on 29 candle features, LightGBM with
+58 more features of order flow, and LightGBM with 47 more of book depth and open interest, tested walk-forward. No
+direction edge after costs with any of them; next-hour volatility is predictable (R² 0.76 against 0.71 for HAR), order
+flow lowers its error by 1.8%, book depth and open interest raise it by 4.4%. See
 [`baselines/README.md`](baselines/README.md).
 
 ### `kronos_baseline` — external Kronos → 3-class signal
@@ -161,7 +162,7 @@ next-hour volatility is predictable (R² 0.76 against 0.71 for HAR), and order f
 
 ## Roadmap
 
-Set on 2026-12-24 by the [audit](docs/research/audit-2026-12.md), updated the same day with the result of order flow. Papers and tools behind it: [related work](docs/research/related-work.md).
+Set on 2026-12-24 by the [audit](docs/research/audit-2026-12.md), updated the same day with the results of step 1. Papers and tools behind it: [related work](docs/research/related-work.md).
 
 **Rule:** no network is trained until a cheap model shows a signal after costs on the same target and data.
 
@@ -172,7 +173,7 @@ Set on 2026-12-24 by the [audit](docs/research/audit-2026-12.md), updated the sa
 | `baselines` | **Continue.** All new targets and data start here | |
 | 1 `token_first_transformer` | Freeze as the reference network | Step 1 or 3 passes for direction, or step 4 passes for volatility. First change then: price step 0.01% instead of 0.05%, about 602 tokens, new checkpoint |
 | 2 `indicator_tokenizer` | Keep as a library | |
-| 3 `late_fusion_agent`, 5 `multimodal_encoder` | Freeze | A second data source passes step 1 or 3 on its own. Order flow passed for volatility only |
+| 3 `late_fusion_agent`, 5 `multimodal_encoder` | Freeze | A second data source passes step 1 or 3 on its own. In step 1 order flow passed for volatility only, book depth and open interest did not pass |
 | 4 `orderbook_encoder` | **Continue with cheap models**, collect more days | Its network: step 3 passes. Compare it with [TLOB](https://github.com/LeonardoBerti00/TLOB) |
 | 6 `moe_trading_agent` | Freeze | A volatility target needs more than LightGBM. Then a frozen base with small residual experts, and controls with lagged conditions |
 | 7 `diffusion_orderbook` | Replace with [DeepMarket](https://github.com/LeonardoBerti00/DeepMarket) if a simulator is needed | |
@@ -184,14 +185,14 @@ Set on 2026-12-24 by the [audit](docs/research/audit-2026-12.md), updated the sa
 
 | # | Step | Passes when |
 |---|---|---|
-| 1 | **Order flow in `baselines`.** Same folds, direction and volatility. Signed volume from Binance `aggTrades`: **done**, direction fails (-16.1 bps per trade [-19.1, -12.8]), volatility passes (8 of 8 periods, 1.8% lower error). Next: `bookDepth` and open interest | Direction: the 95% interval of the net result per trade is above zero at 18 bps per round trip. Volatility: better than LightGBM on candles in at least 7 of 8 periods |
-| 2 | **Trial ledger.** Every evaluated configuration is written to a file, and the best result is reported with a deflated Sharpe ratio | Before the first tuning run |
+| 1 | **New data in `baselines`: done.** Same folds, direction and volatility. Signed volume from Binance `aggTrades`: direction fails (-16.1 bps per trade [-19.1, -12.8]), volatility passes (8 of 8 periods, 1.8% lower error). `bookDepth` and open interest: direction fails (-14.6 [-17.1, -12.2]), volatility fails (0 of 8, 4.4% higher error) | Direction: the 95% interval of the net result per trade is above zero at 18 bps per round trip. Volatility: better than LightGBM on candles in at least 7 of 8 periods |
+| 2 | **Next: trial ledger.** Every evaluated configuration is written to a file, and the best result is reported with a deflated Sharpe ratio | Before the first tuning run |
 | 3 | **Order book, cheap model first.** At least 60 days, features of the book and its recent changes, a label larger than the costs | Same as direction in step 1 |
 | 4 | **Use of the volatility forecast.** Size positions or skip trades of a rule that already exists | Lower drawdown at the same net result, walk-forward |
 | 5 | **A network.** Same target, data and folds as the step that passed | Beats LightGBM after costs in at least 6 of 8 periods |
 | 6 | **Holdout.** Months from 2026-03 on, opened once with frozen rules | Net result above zero, then a forward run without real orders |
 
-If steps 1 and 3 both fail, direction at these horizons is closed, and the project continues with volatility only.
+Step 1 has failed for direction. If step 3 fails too, direction at these horizons is closed, and the project continues with volatility only.
 
 ---
 
@@ -225,14 +226,14 @@ token_first_transformer ──────────────────�
 
 **Research:** diffusion language models & diffusion for markets — see [`docs/research/diffusion-llms.md`](docs/research/diffusion-llms.md); analysis of **Kronos** (candles-as-language foundation model) and what to adopt — see [`docs/research/kronos.md`](docs/research/kronos.md); [audit](docs/research/audit-2026-12.md) and [related work](docs/research/related-work.md), December 2026.
 
-**Data sources:** OHLCV klines (`python -m common.download_klines`) and order flow by minute (`python -m common.download_flow`) from the public Binance archive; L2 order book via the prod warehouse API / anonymous S3 (collector live since 2026-06-01) or CryptoHFTData for deep history — see `docs/data_sources.md`.
+**Data sources:** OHLCV klines (`python -m common.download_klines`), order flow by minute (`python -m common.download_flow`), book depth and open interest (`python -m common.download_daily`) from the public Binance archive; L2 order book via the prod warehouse API / anonymous S3 (collector live since 2026-06-01) or CryptoHFTData for deep history — see `docs/data_sources.md`.
 
 ---
 
 ## Shared Conventions
 
 - **Data path:** `MARKETGLOT_DATA`, default `data/` in the repository root; `data.data_dir` in a config overrides it
-- **Shared code:** `common/` (data paths, download of candles and order flow, device choice, class weights, backtest)
+- **Shared code:** `common/` (data paths, download of candles, order flow, book depth and open interest, device choice, class weights, backtest)
 - **Install and tests:** one `pyproject.toml` and one `pytest` run in the root
 - **Device:** MPS, CUDA or CPU, chosen automatically; float32
 - **Framework:** PyTorch >= 2.1

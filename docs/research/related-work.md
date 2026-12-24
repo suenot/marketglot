@@ -102,9 +102,10 @@ Stars, last push and license were read from GitHub on 2026-12-24.
 | [backtesting.py](https://github.com/kernc/backtesting.py) | AGPL-3.0 | 9,468 | 2026-08-05 | Skip: AGPL |
 | [mlfinlab](https://github.com/hudson-and-thames/mlfinlab) | custom | 4,993 | 2023-10-02 | Skip: proprietary license agreement, not updated since 2023 |
 
-## Free data we do not use yet
+## Free data
 
 All of it is in the public [Binance archive](https://data.binance.vision/?prefix=data/futures/um/daily/) for BTCUSDT futures.
+The first three are now used in [`baselines/`](../../baselines/README.md).
 
 | Dataset | From | What it adds |
 |---|---|---|
@@ -114,5 +115,5 @@ All of it is in the public [Binance archive](https://data.binance.vision/?prefix
 | `fundingRate` (monthly folder) | 2020-01 | Funding |
 | `bookTicker` | 2023-05-16 to 2024-03-30 | Best bid and ask. The archive stops there |
 
-`aggTrades` comes first: papers point to order flow, and the first one listed under "Direction and returns" found nothing in
-funding and open interest.
+`aggTrades` came first: papers point to order flow, and the first one listed under "Direction and returns" found nothing in
+funding and open interest. Our test agrees for trading: book depth and open interest did not pass the rule either.

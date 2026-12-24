@@ -4,6 +4,29 @@ All notable changes to the marketglot research projects are recorded here.
 
 ## Unreleased
 
+## 0.8.0 - 2026-12-24
+
+Step 1 of the roadmap is finished: book depth and open interest add nothing that can be traded, and they make the
+volatility forecast worse.
+
+### Added
+
+- `python -m common.download_daily` downloads the book depth and the open interest that Binance publishes by day, each
+  file checked against the published SHA-256.
+- `python -m baselines.walk_forward --book` compares LightGBM on candles with LightGBM on candles, book depth and open
+  interest, on the same signals and with a rule and a list of features written before the run (#20).
+- Result: direction fails, -14.6 bps per trade after costs [-17.1, -12.2]. Volatility fails, with a higher error in 8 of
+  8 periods, 4.4% on average. Before costs there may be a weak direction signal, about 1 bp per signal against 18 bps of
+  costs.
+- `docs/data_sources.md` lists what is wrong in this archive: missing days, a month in 2025 that repeats one snapshot,
+  five days with a book 3 to 6% away from the market, and how late the open interest appears.
+
+### Changed
+
+- Roadmap: step 1 is closed, the trial ledger is next. If the order book in step 3 fails for direction too, direction at
+  these horizons is closed.
+- Downloads from the Binance archive are repeated when the connection breaks.
+
 ## 0.7.0 - 2026-12-24
 
 Step 1 of the roadmap: does order flow add anything to one-minute candles? For direction no, for volatility a little.
