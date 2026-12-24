@@ -76,6 +76,7 @@ denoising instead of autoregression, for higher local throughput. See
 **The bar for all of them** is [`baselines`](baselines/): LightGBM and linear models on the same
 candles, tested walk-forward over two years. They find no direction edge after costs, but they do
 predict the volatility of the next hour (R² 0.76 against 0.70 for the standard HAR model).
+What follows from that is in the [audit](docs/research/audit-2026-12.md) and the [roadmap](projects.md#roadmap).
 
 Full per-project descriptions and the dependency graph live in
 [`projects.md`](projects.md). The diffusion direction is written up in
@@ -97,7 +98,7 @@ marketglot/
 │   ├── colab.md
 │   ├── training_workflow.md
 │   ├── research/             ← research notes (EN), e.g. diffusion-llms.md
-│   └── superpowers/           ← historical design specs & plans
+│   └── superpowers/           ← archive: design specs & plans of April 2026
 ├── kaggle_notebooks/          ← Kaggle kernel metadata + generated notebooks
 ├── tasks/                     ← notebook generators & smoke-test scripts
 │
@@ -214,7 +215,9 @@ strategies to deploy.
 
 ## Documentation
 
-- [`projects.md`](projects.md) — detailed catalog of all nine projects
+- [`projects.md`](projects.md) — detailed catalog of all nine projects, and the [roadmap](projects.md#roadmap)
+- [`docs/research/audit-2026-12.md`](docs/research/audit-2026-12.md) — audit: results, bugs found and fixed, rules
+- [`docs/research/related-work.md`](docs/research/related-work.md) — papers and open source tools, with licenses
 - [`docs/research/diffusion-llms.md`](docs/research/diffusion-llms.md) — diffusion LMs & diffusion-for-markets (the diffusion direction)
 - [`docs/research/kronos.md`](docs/research/kronos.md) — analysis of Kronos (candles-as-language foundation model) & what to adopt
 - [`baselines/`](baselines/) — cheap models on candles, method and results
@@ -223,7 +226,7 @@ strategies to deploy.
 - [`docs/repository.md`](docs/repository.md) — repository map (RU)
 - [`docs/training_workflow.md`](docs/training_workflow.md) — recommended experiment order (RU)
 - [`docs/colab.md`](docs/colab.md) — running the notebooks (RU)
-- [`docs/superpowers/`](docs/superpowers/) — historical design specs & plans
+- [`docs/superpowers/`](docs/superpowers/) — archive of design specs & plans
 
 ---
 

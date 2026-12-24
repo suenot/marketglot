@@ -11,11 +11,15 @@
 | [Colab-ноутбуки](colab.md) | Пути к `.ipynb`, среда, Google Drive, артефакты, пересборка |
 | [Порядок запуска экспериментов](training_workflow.md) | Рекомендуемая последовательность и что сравнивать |
 | [Обзор проектов](../projects.md) | Краткое описание всех 9 направлений (в корне) |
-| [Ресёрч: diffusion-модели](research/diffusion-llms.md) | Diffusion LM (Gemini Diffusion, LLaDA) и diffusion для рынков — направление проектов 7–8 |
-| [Ресёрч: Kronos](research/kronos.md) | Разбор Kronos (свечи-как-язык, BSQ-токенайзер, иерархический декодер) и что перенять; запущен локально |
+| [План развития](../projects.md#roadmap) | Что продолжаем, что заморожено и при каком условии вернется |
+| [Аудит, декабрь 2026](research/audit-2026-12.md) | Что показали модели, какие ошибки найдены и исправлены, правила на будущее |
+| [Статьи и готовые инструменты](research/related-work.md) | 33 работы с arXiv и open source проекты с лицензиями: что взять, что нет |
+| [Дешевые модели](../baselines/README.md) | LightGBM и линейные модели, walk-forward: планка для всех сетей |
+| [Ресерч: diffusion-модели](research/diffusion-llms.md) | Diffusion LM (Gemini Diffusion, LLaDA) и diffusion для рынков — направление проектов 7–8 |
+| [Ресерч: Kronos](research/kronos.md) | Разбор Kronos (свечи-как-язык, BSQ-токенайзер, иерархический декодер) и что перенять; запущен локально |
 | [Первое обучение BTCUSDT 1m](research/btcusdt-1m-2026-09-25.md) | Итог аренды GPU, бэктесты, ограничения и следующий порядок экспериментов |
 | [Открытые модели как учитель](research/open-teacher-btc1m-2026-09-26.md) | Локальное сравнение Laya, Kev-0.8B и Kev-4B с нашей сетью на BTCUSDT 1m |
-| [Спека token-first (design)](superpowers/specs/2026-04-21-token-transformer-trading-agent-design.md) | Исторический design-doc |
+| [Архив планов](superpowers/README.md) | Спека и планы апреля 2026, код с тех пор изменился |
 
 ## Быстрые ссылки
 
@@ -34,5 +38,3 @@
   python3 tasks/_smoke_test_notebook.py
   python3 tasks/_smoke_test_all.py
   ```
-
-Планы реализации по дате лежат в `docs/superpowers/plans/`.

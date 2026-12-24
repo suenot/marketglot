@@ -12,6 +12,9 @@ language"), executed at foundation-model scale with several ideas worth adopting
 - Paper: arXiv:2508.02739 · Code: <https://github.com/shiyu-coder/Kronos> ·
   Weights: <https://huggingface.co/NeoQuasar>
 
+> **Update 2026-12-24:** the result below is not statistically significant, and a finetune is not planned.
+> See the [audit](audit-2026-12.md) and the [roadmap](../../projects.md#roadmap).
+
 ## ✅ Verified locally (2026-06-13)
 
 Cloned and run on this machine (Apple Silicon, torch 2.12, MPS), outside the
@@ -33,7 +36,7 @@ Reproduce: see [How to run](#how-to-run-locally) below.
 
 Objective benchmark via `kronos_baseline/scripts/evaluate.py` — **480 windows ×
 12 symbols** (BTC/ETH/SOL/XRP/BNB/DOGE/ADA/AVAX/LINK/LTC/TRX/DOT), evenly spaced
-over 8 months of `klines_1m` (pulled from the data server). Kronos-small, lookback 400,
+over 8 months of `klines_1m` (the exact months were not recorded). Kronos-small, lookback 400,
 **horizon 60 candles**, ±0.15% deadband, `sample_count=5`. Zero-shot (no finetune).
 
 | Metric | Kronos | Naive baseline | Verdict |
@@ -47,16 +50,18 @@ Class balance was DOWN 0.33 / FLAT 0.29 / UP 0.38; per-symbol accuracy ranged
 
 **Shorter horizons don't help** (zero-shot sweep, 200 windows × 8 symbols):
 directional accuracy was 0.47 at h=5 (±0.05%) and 0.38 at h=15 (±0.08%) — at or
-below a coin flip, worse than h=60. So the marginal edge isn't recovered by
-shortening the horizon.
+below a coin flip, worse than h=60. Shortening the
+horizon does not produce an edge.
 
-**Honest read:** zero-shot Kronos gives only a **marginal edge** on crypto 1m at a
-60-minute horizon — directional ~58% (barely above a coin flip) and point-forecast
-MAE worse than "price doesn't move" (expected: 60×1m is near-martingale, and Kronos
-was pre-trained mostly on non-crypto / coarser bars). Not usable as-is as a signal.
-Candidates to improve: **finetune on our symbols**, shorter horizon (5–15 candles),
-confidence-gating on the MC class probabilities, or use Kronos embeddings as a
-*feature* into our fusion/MoE models rather than a standalone predictor.
+**Honest read:** zero-shot Kronos shows **no significant edge** on crypto 1m at a
+60-minute horizon. Directional accuracy of 58.3% against 53.7% on 288 windows gives
+p = 0.064 (one-sided binomial test). The 12 symbols move together, so the windows are not
+independent: if every four count as one, p = 0.22. The 3-class lift is 1.6 standard errors.
+The point forecast is worse than "price doesn't move". Not usable as a signal.
+
+Missing crypto data does not explain it: the paper lists crypto and perpetual swaps in the
+pretraining set, with extra sampling weight. Pretraining ends in June 2024, so our windows
+are probably outside it.
 
 ---
 
@@ -173,12 +178,15 @@ it with a *diffusion* decoder for throughput.
 
 ## Suggested integration roadmap
 
+*Written in June 2026. Steps 2 to 5 are on hold: the [roadmap](../../projects.md#roadmap) asks for a signal
+from a cheap model first.*
+
 1. **Baseline now (no training):** ✅ done — `kronos_baseline/` wraps
    `KronosPredictor` into a marketglot 3-class signal (forecast → UP/FLAT/DOWN with
    our horizon/threshold, MC paths → class probabilities). Run locally on BTCUSDT.
-   Zero-shot benchmark on our data done (see [Evaluation](#evaluation-on-our-data-zero-shot-2026-06-13)
-   — only a marginal edge). Next: benchmark against `token_first_transformer` once trained.
-2. **Borrow components:** add a `marketglot/common/` transformer with
+   Zero-shot benchmark on our data done (see [Evaluation](#evaluation-on-our-data-zero-shot-2026-06-13)):
+   no significant edge.
+2. **Borrow components:** add a shared transformer to `common/` with
    RoPE+RMSNorm+SwiGLU, calendar embeddings, and local-window norm; retrofit
    `token_first_transformer`.
 3. **Learned tokenizer:** prototype a BSQ candle tokenizer (LFQ, s1/s2 split) as a
@@ -190,8 +198,7 @@ it with a *diffusion* decoder for throughput.
 5. **Diffusion fusion:** Kronos tokenizer → discrete-diffusion head (Track B) for
    fast parallel forecasting; feed into `transformer_diffusion_fusion`.
 
-Caveats: Kronos is pre-trained mostly on equities/“global exchanges” at coarser
-bars; crypto 1m microstructure may need finetuning. It models OHLCV(+amount),
+Caveat: Kronos models OHLCV(+amount),
 **not** the L2 book or footprints — those remain marketglot-native modalities.
 
 ---

@@ -15,6 +15,10 @@ deltas (an approximation — see SPEC). Two encoder variants are offered: footpr
 as-image (CNN/MLP) and a tokenized "footprint language" that feeds late-fusion /
 MoE and the discrete-diffusion track.
 
+**Better data since the design:** the public Binance archive has `aggTrades` with the aggressor side
+(`is_buyer_maker`) since 2019-12-31, so the side does not have to be inferred for Binance futures. The
+features are tested in [`baselines`](../baselines/) first, see the [roadmap](../projects.md#roadmap).
+
 Status: design stage — see [SPEC.md](SPEC.md).
 
 Part of the [marketglot](../README.md) monorepo.

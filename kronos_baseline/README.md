@@ -64,8 +64,8 @@ It reads the test split shared by all projects, 2025-11 to 2026-02 (`--start`, `
 keeps only the last N months). Later months are the holdout and are never read by default.
 
 Zero-shot result on our crypto 1m data (480 windows × 12 symbols, horizon 60,
-±0.15%): only a marginal edge — directional ≈0.58, 3-class 0.415 vs 0.379
-baseline, MAE worse than persistence. Details & interpretation in
+±0.15%): no significant edge. Directional accuracy 0.583 vs 0.537 (n=288, p = 0.064 at best),
+3-class 0.415 vs 0.379, MAE worse than persistence. Details & interpretation in
 [`docs/research/kronos.md`](../docs/research/kronos.md#evaluation-on-our-data-zero-shot-2026-06-13).
 
 ## Tests
