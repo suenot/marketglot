@@ -2,16 +2,18 @@
 
     python -m baselines.walk_forward --out runs/baselines.json
     python -m baselines.walk_forward --flow --out runs/order_flow.json
+    python -m baselines.walk_forward --book --out runs/book_and_interest.json
 
 Direction: return of the next hour, entered at the next open. Volatility: log realized
 volatility of the next hour. Every fold trains on the year before it, minus an embargo.
-With ``--flow`` a second LightGBM also sees the order flow, on the same signals.
+With ``--flow`` a second LightGBM also sees the order flow, with ``--book`` the book depth and
+the open interest. All models are compared on the same signals.
 """
 from __future__ import annotations
 
 import argparse
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,6 +23,7 @@ from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from baselines.book_and_interest import build_book_features, build_interest_features, load_rows
 from baselines.features import DAY, build_features, direction_target, traded_until_exit, volatility_target
 from baselines.order_flow import build_flow_features, load_flow
 from common.backtest import BacktestEngine
@@ -92,10 +95,14 @@ def gradient_boosting():
 
 
 def predict(candles: pd.DataFrame, features: pd.DataFrame, folds: list[Fold], *, horizon: int,
-            direction: Models, volatility: Models) -> pd.DataFrame:
-    """Out-of-sample forecasts of every model, one row per test signal."""
+            direction: Models, volatility: Models, optional: Collection[str] = ()) -> pd.DataFrame:
+    """Out-of-sample forecasts of every model, one row per test signal.
+
+    A signal needs all features except the ``optional`` ones.
+    """
     returns, log_volatility = direction_target(candles, horizon), volatility_target(candles, horizon)
-    usable = (np.isfinite(features).all(axis=1).to_numpy() & np.isfinite(returns) & np.isfinite(log_volatility)
+    complete = np.isfinite(features.drop(columns=list(optional))).all(axis=1).to_numpy()
+    usable = (complete & np.isfinite(returns) & np.isfinite(log_volatility)
               & traded_until_exit(candles, horizon))
     parts = []
     for fold in folds:
@@ -190,10 +197,10 @@ def volatility_report(result: pd.DataFrame, names: list[str], *, reference: str 
     return report
 
 
-def flow_verdict(report: dict) -> dict:
-    """The rule of the roadmap for order flow, written down before the first run (issue #18)."""
-    money = report["money"]["lgbm_flow/18bps/commission+slippage"]
-    better = report["volatility"]["lgbm_flow"]["folds_better_than_lgbm"]
+def verdict(report: dict, model: str) -> dict:
+    """The rule of the roadmap for new data, written down before the first runs (issues #18 and #20)."""
+    money = report["money"][f"{model}/18bps/commission+slippage"]
+    better = report["volatility"][model]["folds_better_than_lgbm"]
     interval = money["net_bps_ci"]
     return {
         "trades": money["trades"], "net_bps": money["net_bps"], "net_bps_ci": interval,
@@ -210,24 +217,35 @@ def main() -> None:
     parser.add_argument("--last", default="2026-02", help="last test month, before the holdout")
     parser.add_argument("--horizon", type=int, default=60, help="minutes")
     parser.add_argument("--flow", action="store_true", help="add order flow from common.download_flow")
+    parser.add_argument("--book", action="store_true",
+                        help="add book depth and open interest from common.download_daily")
     parser.add_argument("--out", type=Path, help="write the report as JSON")
     args = parser.parse_args()
 
-    candles = load_candles(data_root() / args.symbol / "klines_1m", args.last)
+    data = data_root() / args.symbol
+    candles = load_candles(data / "klines_1m", args.last)
     folds = make_folds(candles["ts_us"].to_numpy(), args.first, args.last, horizon=args.horizon)
     features = build_features(candles)
     result = predict(candles, features, folds, horizon=args.horizon,
                      direction=direction_models(), volatility=volatility_models())
     boosted = ["lgbm"]
+
+    def add_model(name: str, extra: pd.DataFrame, optional: Collection[str] = ()) -> None:
+        nonlocal result
+        model = {name: gradient_boosting}
+        added = predict(candles, features.join(extra), folds, horizon=args.horizon,
+                        direction=model, volatility=model, optional=optional)
+        if not added["row"].equals(result["row"]):
+            raise ValueError(f"the data of {name} lacks some of the signals")
+        result = result.join(added.filter(like=name))
+        boosted.append(name)
+
     if args.flow:
-        flow = load_flow(data_root() / args.symbol / "flow_1m", candles)
-        both = features.join(build_flow_features(flow, candles))
-        model = {"lgbm_flow": gradient_boosting}
-        with_flow = predict(candles, both, folds, horizon=args.horizon, direction=model, volatility=model)
-        if not with_flow["row"].equals(result["row"]):
-            raise ValueError("the order flow lacks some of the signals")
-        result = result.join(with_flow.filter(like="lgbm_flow"))
-        boosted.append("lgbm_flow")
+        add_model("lgbm_flow", build_flow_features(load_flow(data / "flow_1m", candles), candles))
+    if args.book:
+        book = build_book_features(load_rows(data / "book_depth", candles), candles)
+        interest = build_interest_features(load_rows(data / "metrics", candles), candles)
+        add_model("lgbm_book", book.join(interest), optional=[*book, *interest])
     report = {
         "signals": len(result), "folds": [fold.name for fold in folds],
         "mean_abs_return_bps": float(result["return"].abs().mean() * 1e4),
@@ -236,9 +254,16 @@ def main() -> None:
         | money_report(candles, result, ["reversal"], horizon=args.horizon, gates_bps=(0,)),
         "volatility": volatility_report(result, ["last_hour", "har", *boosted]),
     }
+    for name in boosted[1:]:
+        report["volatility"][name] |= volatility_report(result, [name], reference="lgbm")[name]
     if args.flow:
-        report["volatility"]["lgbm_flow"] |= volatility_report(result, ["lgbm_flow"], reference="lgbm")["lgbm_flow"]
-        report["order_flow"] = flow_verdict(report)
+        report["order_flow"] = verdict(report, "lgbm_flow")
+    if args.book:
+        rows = result["row"].to_numpy()
+        report["book_and_interest"] = verdict(report, "lgbm_book") | {
+            "signals_without_book": float(book["book_balance_1_1"].isna().to_numpy()[rows].mean()),
+            "signals_without_interest": float(interest["interest_change_5"].isna().to_numpy()[rows].mean()),
+        }
     text = json.dumps(report, indent=2)
     print(text)
     if args.out:

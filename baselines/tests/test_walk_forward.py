@@ -9,10 +9,11 @@ import pytest
 from sklearn.linear_model import Ridge
 
 from baselines.features import build_features
+from baselines.tests.test_book_and_interest import book_of, metrics_of
 from baselines.tests.test_features import MINUTE, candles
 from baselines.tests.test_order_flow import flow_of
 from baselines.walk_forward import (
-    direction_report, day_bootstrap_ci, flow_verdict, load_candles, make_folds, money_report, predict, volatility_report,
+    direction_report, day_bootstrap_ci, load_candles, make_folds, money_report, predict, verdict, volatility_report,
 )
 
 DAY = 1440
@@ -126,6 +127,19 @@ def test_signals_around_candles_without_trades_are_left_out():
     assert {hole - 80, hole + 20} <= set(rows)
 
 
+def test_only_optional_features_may_be_empty():
+    data = planted(0.0)
+    folds = make_folds(data["ts_us"].to_numpy(), "2024-03", "2024-03", horizon=60, train_days=40, step=20, months=1)
+    hole = folds[0].test[100:200]
+    features = build_features(data).assign(extra=1.0)
+    features.loc[hole, "extra"] = np.nan
+
+    def rows(optional):
+        return set(predict(data, features, folds, horizon=60, direction={}, volatility={}, optional=optional)["row"])
+
+    assert rows(["extra"]) - rows([]) == set(hole)
+
+
 def write_months(folder, data: pd.DataFrame) -> None:
     for name, part in data.groupby(pd.to_datetime(data["ts_us"], unit="us").dt.strftime("%Y-%m")):
         write_month(folder, name, part)
@@ -177,19 +191,48 @@ def test_order_flow_is_compared_with_candles_on_the_same_signals(tmp_path):
     assert report["order_flow"]["net_bps_ci"] == report["money"]["lgbm_flow/18bps/commission+slippage"]["net_bps_ci"]
 
 
+def test_the_book_is_compared_with_candles_on_the_same_signals_even_where_it_is_missing(tmp_path):
+    pytest.importorskip("lightgbm")
+    # Waiting orders of an hour pull the price of the next hour.
+    data, rng = planted(0.0), np.random.default_rng(6)
+    waiting = np.sign(rng.standard_normal(len(data) // 60)).repeat(60)
+    pull = np.exp(np.cumsum(np.r_[np.zeros(60), waiting[:-60]] * 2e-4))
+    prices = ["open", "high", "low", "close"]
+    data[prices] = data[prices].mul(pull, axis=0)
+    book, metrics = book_of(data), metrics_of(data)
+    for unit in ("usd", "quantity"):
+        for side, sign in (("bid", 1), ("ask", -1)):
+            book[f"{side}_{unit}_1"] *= 1 + sign * waiting.repeat(2) / 2
+    lost = pd.to_datetime(book["ts_us"], unit="us").dt.strftime("%Y-%m-%d").between("2024-04-10", "2024-04-14")
+    write_months(tmp_path / "BTCUSDT" / "klines_1m", data)
+    write_months(tmp_path / "BTCUSDT" / "book_depth", book[~lost])
+    write_months(tmp_path / "BTCUSDT" / "metrics", metrics)
+
+    report = run_command(tmp_path, "--book")
+
+    assert report["direction"]["lgbm_book"]["ic"] > report["direction"]["lgbm"]["ic"] + 0.05
+    assert set(report["volatility"]) == {"last_hour", "har", "lgbm", "lgbm_book"}
+    assert report["book_and_interest"]["direction_passes"] is True
+    # the candles end on 9 May: 5 of 70 test days
+    assert report["book_and_interest"]["signals_without_book"] == pytest.approx(5 / 70, abs=1e-3)
+    assert report["book_and_interest"]["signals_without_interest"] == 0
+    assert "order_flow" not in report
+
+
+@pytest.mark.parametrize("model", ["lgbm_flow", "lgbm_book"])
 @pytest.mark.parametrize("interval, periods, direction, volatility", [
     ([0.1, 5.0], 6, True, False), ([-0.1, 5.0], 7, False, True), (None, 8, False, True),
 ])
-def test_the_rule_for_order_flow_was_fixed_before_the_first_run(interval, periods, direction, volatility):
+def test_the_rule_for_new_data_was_fixed_before_the_first_run(model, interval, periods, direction, volatility):
     report = {
         "folds": [str(i) for i in range(8)],
-        "money": {"lgbm_flow/18bps/commission+slippage": {"net_bps": None, "net_bps_ci": interval, "trades": 10}},
-        "volatility": {"lgbm_flow": {"folds_better_than_lgbm": periods}},
+        "money": {f"{model}/18bps/commission+slippage": {"net_bps": None, "net_bps_ci": interval, "trades": 10}},
+        "volatility": {model: {"folds_better_than_lgbm": periods}},
     }
 
-    verdict = flow_verdict(report)
+    result = verdict(report, model)
 
-    assert (verdict["direction_passes"], verdict["volatility_passes"]) == (direction, volatility)
+    assert (result["direction_passes"], result["volatility_passes"]) == (direction, volatility)
 
 
 def test_a_perfect_volatility_forecast_scores_one_and_zero():
