@@ -74,8 +74,9 @@ denoising instead of autoregression, for higher local throughput. See
 | 9 | [`footprint_encoder`](footprint_encoder/) | Footprint / cluster-chart modality — volume-at-price per bar split by aggressor side (buy/sell), encoded over a bar sequence | 📐 Design ([SPEC](footprint_encoder/SPEC.md)) |
 
 **The bar for all of them** is [`baselines`](baselines/): LightGBM and linear models on the same
-candles, tested walk-forward over two years. They find no direction edge after costs, but they do
-predict the volatility of the next hour (R² 0.76 against 0.70 for the standard HAR model).
+candles, tested walk-forward over two years. They find no direction edge after costs, and order flow
+from 20 GB of Binance trades does not change that. They do predict the volatility of the next hour
+(R² 0.76 against 0.71 for the standard HAR model), and order flow makes that forecast slightly better.
 What follows from that is in the [audit](docs/research/audit-2026-12.md) and the [roadmap](projects.md#roadmap).
 
 Full per-project descriptions and the dependency graph live in
@@ -103,7 +104,7 @@ marketglot/
 ├── tasks/                     ← notebook generators & smoke-test scripts
 │
 ├── pyproject.toml             ← one install, one version, one test run for everything
-├── common/                    ← shared code: data paths, candle download, device, backtest
+├── common/                    ← shared code: data paths, candle and trade download, device, backtest
 ├── baselines/                 ← cheap models, walk-forward: is there a signal after costs?
 │
 ├── token_first_transformer/   ┐
@@ -139,7 +140,8 @@ Each project directory follows the same shape:
 |----------|--------|-------|
 | OHLCV klines (1m) | Public Binance archive, `python -m common.download_klines` | `<SYMBOL>/klines_1m/YYYY-MM.parquet` in `MARKETGLOT_DATA` (default `data/`), checked against the published SHA-256. |
 | L2 order book | Prod warehouse API — `warehouse.marketmaker.cc` (anonymous S3) | Hourly snapshot + delta parquet; live collector since **2026-06-01**. Deep history via [CryptoHFTData](https://cryptohftdata.com). |
-| Trades | Warehouse `{SYMBOL}/trades/*.parquet` (S3 / server) | Schema `timestamp_ms, price, qty` — **no aggressor side**, sparse. Footprint buy/sell volume is therefore inferred from L2-delta order flow (see `footprint_encoder/SPEC.md`). |
+| Order flow (1m) | Public Binance archive of trades, `python -m common.download_flow` | `<SYMBOL>/flow_1m/YYYY-MM.parquet`: buyers and sellers by trade size, volume by price, volatility inside the minute. Three years of BTCUSDT read about 20 GB and keep about 0.3 GB. |
+| Trades | Warehouse `{SYMBOL}/trades/*.parquet` (S3 / server) | Schema `timestamp_ms, price, qty` — **no aggressor side**, sparse. For the aggressor side use the order flow above. |
 
 Raw data, downloaded datasets, checkpoints, and training artifacts are **not
 committed** (see [`.gitignore`](.gitignore)) — every project re-fetches or
@@ -169,7 +171,7 @@ python scripts/train.py    --config configs/default.yaml
 python scripts/backtest.py --config configs/default.yaml --checkpoint checkpoints/best.pt
 ```
 
-Check what a cheap model gets from the same candles, in about a minute:
+Check what a cheap model gets from the same candles, in about two minutes:
 
 ```bash
 uv pip install -e ".[baselines]"
@@ -220,7 +222,7 @@ strategies to deploy.
 - [`docs/research/related-work.md`](docs/research/related-work.md) — papers and open source tools, with licenses
 - [`docs/research/diffusion-llms.md`](docs/research/diffusion-llms.md) — diffusion LMs & diffusion-for-markets (the diffusion direction)
 - [`docs/research/kronos.md`](docs/research/kronos.md) — analysis of Kronos (candles-as-language foundation model) & what to adopt
-- [`baselines/`](baselines/) — cheap models on candles, method and results
+- [`baselines/`](baselines/) — cheap models on candles and order flow, method and results
 - [`kronos_baseline/`](kronos_baseline/) — runnable baseline wrapping Kronos into a marketglot 3-class signal
 - [`docs/data_sources.md`](docs/data_sources.md) — where the data comes from
 - [`docs/repository.md`](docs/repository.md) — repository map (RU)
