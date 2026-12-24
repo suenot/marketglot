@@ -9,6 +9,8 @@ Continuous indicator values are hard to feed directly into token-based models. T
 - **Fixed thresholds** for indicators with well-known semantic levels (RSI overbought/oversold, Bollinger %B 0/1 bands).
 - **Quantile cut points** fitted on training data for indicators without natural levels (MACD histogram, ATR, volume ratio, price-vs-SMA).
 
+MACD histogram and ATR are fractions of the close price, so a bin means the same thing at any price of the asset. Indicators are computed on the continuous candle series, never inside a model window. They start again after a gap in the candles. The first 19 bars of a series have no full rolling window, and their rolling indicators are 0.
+
 Each indicator keeps a reserved `PAD` (0) and `SPECIAL` (1) id via an offset of 2, so vocab size = number of bins + 2.
 
 ## Indicators & vocab sizes
@@ -30,13 +32,14 @@ Vocab size includes the 2 reserved ids (`PAD`, `SPECIAL`).
 indicators/
   computer.py     # IndicatorComputer: RSI, MACD hist, BB %B, ATR, volume ratio, price vs SMA from OHLCV
   tokenizer.py    # FixedBoundaries / QuantileBoundaries / IndicatorTokenizer (fit, encode, save, load)
+dataset.py        # CandleIndicatorDataset: windows of candle and indicator tokens, shared by projects 3, 5 and 6
 scripts/
   fit.py                 # fit quantile boundaries on training data, save boundaries/*.npy
   inspect_indicators.py  # print per-indicator min/max/mean/std for sanity checks
 configs/
-  default.yaml    # symbol, data dir, train month range, per-indicator params
+  default.yaml    # symbol, train month range, folder of the boundaries
 boundaries/       # committed fitted artifacts (one .npy per indicator)
-tests/            # unit tests for computer and tokenizer
+tests/            # computer, tokenizer, dataset and scripts
 ```
 
 ## Boundaries are committed
@@ -58,6 +61,7 @@ Fit quantile boundaries on training klines, then load and encode in code:
 
 ```bash
 python scripts/fit.py --config configs/default.yaml   # writes boundaries/*.npy
+python scripts/inspect_indicators.py --months 3       # min, max, mean and std of each indicator
 ```
 
 ```python
@@ -75,6 +79,6 @@ tokens = tok.encode(indicators)                       # dict[str, np.ndarray] of
 
 ## Status
 
-Code complete, boundaries fitted on ~29 months of data (~1.26M values per indicator).
+Code complete. Boundaries are fitted on the training split, 2023-02 to 2025-06 (29 months, 1,268,640 candles).
 
 Part of the [marketglot](../README.md) monorepo.

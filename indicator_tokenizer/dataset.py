@@ -41,15 +41,19 @@ class CandleIndicatorDataset(KlinesDataset):
 
     def __init__(self, file_paths: list[Path], *args, tokenizers: Tokenizers | None = None, **kwargs) -> None:
         super().__init__(file_paths, *args, tokenizers=tokenizers[:3] if tokenizers else None, **kwargs)
-        indicators = IndicatorComputer().compute_series(self.timestamps, {
-            "high": self.highs, "low": self.lows, "close": self.closes, "volume": self.volumes,
-        })
+        indicators = self.indicators()
         if tokenizers:
             self.ind_tok = tokenizers[3]
         else:
             self.ind_tok = IndicatorTokenizer()
             self.ind_tok.fit(indicators)
         self.indicator_ids = self.ind_tok.encode(indicators)
+
+    def indicators(self) -> dict[str, np.ndarray]:
+        """Raw indicator values of every bar, before they become tokens."""
+        return IndicatorComputer().compute_series(self.timestamps, {
+            "high": self.highs, "low": self.lows, "close": self.closes, "volume": self.volumes,
+        })
 
     @property
     def tokenizers(self) -> Tokenizers:

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import numpy as np
 import pyarrow.parquet as pq
 import pytest
-from common.backtest import BacktestEngine, BacktestResult, backtest_dataset, print_result
+from common.backtest import BacktestEngine, backtest_dataset, print_result
 from common.tests.candles import make_candles, write_months
 
 

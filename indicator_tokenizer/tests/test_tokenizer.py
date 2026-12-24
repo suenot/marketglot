@@ -1,5 +1,4 @@
 import numpy as np
-import pytest
 from indicator_tokenizer.indicators.tokenizer import IndicatorTokenizer, FixedBoundaries, QuantileBoundaries
 
 
