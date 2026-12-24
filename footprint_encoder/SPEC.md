@@ -20,6 +20,11 @@ and Python signatures; **no implementation, models, or tests are written yet.**
 
 ## Critical data reality (verified 2026-06-13 — stated honestly)
 
+> **Update 2026-12-24:** this section covers the warehouse trades only. The public Binance archive has
+> `aggTrades` with `is_buyer_maker` for USDT-M futures since 2019-12-31. That is the exchange-reported
+> aggressor side, so for Binance it replaces all the strategies below. Inference from the book
+> remains for exchanges without such data. See [`docs/data_sources.md`](../docs/data_sources.md).
+
 Footprints need *aggressor-signed* volume at price. Our raw data does **not**
 provide it directly:
 

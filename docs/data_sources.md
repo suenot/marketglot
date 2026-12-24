@@ -10,6 +10,20 @@
 - **Формат:** parquet по месяцам, `{SYMBOL}/klines_1m/YYYY-MM.parquet`. Время: `ts_us` (микросекунды) и `timestamp` (секунды, его читают датасеты).
 - **Полный внутренний набор:** 262 символа, 43 GB, те же папки и формат; еще есть `klines_1s` и `klines_100ms`. В открытом доступе его нет.
 
+## Поток сделок и стакан из архива Binance (пока не используются)
+
+Тот же открытый архив, фьючерсы USDT-M, файлы по дням: `data.binance.vision/data/futures/um/daily/<набор>/BTCUSDT/`. Проверено 2026-12-24.
+
+| Набор | С какой даты | Что внутри |
+|-------|--------------|------------|
+| `aggTrades` | 2019-12-31 | Все агрегированные сделки со стороной агрессора (`is_buyer_maker`), 9-30 MB zip в день для BTCUSDT |
+| `bookDepth` | 2023-01-01 | Объем стакана в пределах 1-5% от цены, около двух раз в минуту |
+| `metrics` | 2020-09-01 | Открытый интерес, соотношения long/short и покупок к продажам, раз в 5 минут |
+| `bookTicker` | 2023-05-16 по 2024-03-30 | Лучшие bid и ask, дальше архив не ведется |
+| `fundingRate` (папка `monthly`) | 2020-01 | Ставка финансирования |
+
+`is_buyer_maker = true` значит, что агрессором был продавец. Первым в работу идет `aggTrades`, см. [план развития](../projects.md#roadmap).
+
 ## L2 ордербук — прод warehouse (локально данных НЕТ)
 
 Сервис `w_warehouse/warehouse/` (Go API + collector), прод: `https://warehouse.marketmaker.cc`.
@@ -46,7 +60,7 @@ https://s3.warehouse.marketmaker.cc/warehouse-data/{SYMBOL}/orderbook/{exchange}
 - **Книга на момент T** = последний снапшот ≤ T + проигрыш следующих за ним дельт по
   (`event_time`, `final_update_id`) до T. Первая из них имеет `first_update_id` на единицу
   больше `last_update_id` снапшота. Пропуск номера делает книгу неизвестной до нового снапшота.
-- Объём: ~85 MB/день на пару символ-биржа.
+- Объем: ~85 MB/день на пару символ-биржа.
 
 ### Быстрый путь: rsync с сервера по локальной сети
 
@@ -81,7 +95,7 @@ rsync -a --exclude="*.part" \
 В warehouse уже есть демон-бэкфиллер `w_warehouse/warehouse/warehouse-collector/collector/hftdata.py`:
 качает вендорные часы в то же дерево `{SYMBOL}/{data_type}/{exchange}/{YYYY-MM-DD}/{HH}.parquet.zst`,
 цель бэкфилла — до 2025-08-01 (`HFT_BACKFILL_START`). На 2026-06-10 вендорные данные
-в API warehouse ещё не видны — при необходимости глубокой истории качать у вендора напрямую.
+в API warehouse еще не видны — при необходимости глубокой истории качать у вендора напрямую.
 
 ## Funding rates
 
@@ -90,9 +104,9 @@ rsync -a --exclude="*.part" \
 ## Каталог всей публичной раздачи
 
 ```text
-https://warehouse.marketmaker.cc/api/v1/distribution        → дескриптор (S3, IPFS, объёмы)
+https://warehouse.marketmaker.cc/api/v1/distribution        → дескриптор (S3, IPFS, объемы)
 https://s3.warehouse.marketmaker.cc/warehouse-data/catalog.json → все символы + manifest.json на символ
 ```
 
 В публичную S3-раздачу klines/trades попадают через publisher, а ордербук — только
-через `/orderbook` API-эндпоинты (из bulk-каталога он исключён).
+через `/orderbook` API-эндпоинты (из bulk-каталога он исключен).

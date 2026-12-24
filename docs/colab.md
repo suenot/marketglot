@@ -26,12 +26,12 @@
 
 В конфиг-ячейке: `USE_MOCK_DATA = True`. Генерируется синтетический OHLCV (геометрическое броуновское движение и т.п. по ноутбуку) под ожидаемую раскладку `DATA_DIR/<SYMBOL>/klines_1m/YYYY-MM.parquet`.
 
-**Ожидаемое качество на mock:** слабое; метрики и PnL не интерпретируйте как «рынок».
+**Ожидаемое качество на mock:** слабое; метрики и PnL не интерпретируйте как "рынок".
 
 ### Реальные данные (Google Drive)
 
 1. `USE_MOCK_DATA = False` в конфиг-ячейке.
-2. Вызов `drive.mount("/content/drive")` обычно уже есть в ветке «реальные данные».
+2. Вызов `drive.mount("/content/drive")` обычно уже есть в ветке "реальные данные".
 3. Укажите `DATA_DIR`, например: `/content/drive/MyDrive/trading_data`.
 4. Структура: `trading_data/BTCUSDT/klines_1m/2024-01.parquet` и т.д. (см. комментарии внутри ноутбука).
 5. При необходимости расширьте `train_months` / `val_months` / `test_months` в `CFG` / `TRAIN_CFG`.
@@ -43,7 +43,7 @@
 - Если **Google Drive смонтирован** (через `USE_MOCK_DATA = False` или ручной `drive.mount` до сохранения): по умолчанию  
   `My Drive/w_training/<project_name>/run_<...>/`
 - Если Drive **не** смонтирован:  
-  `/content/artifacts/<project_name>/` (эфемерно, пропадёт при остановке рантайма).
+  `/content/artifacts/<project_name>/` (эфемерно, пропадет при остановке рантайма).
 
 ### Что обычно внутри `run_*/`
 

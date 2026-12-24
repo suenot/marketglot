@@ -16,7 +16,7 @@
 
 Схемы:
 - snapshot: `ts:int64(ms), last_update_id:int64, side:category(bid|ask), price:float64, qty:float64` (~200 уровней на сторону).
-- delta: `event_time:int64(ms), recv_time:int64, first_update_id:int64, final_update_id:int64, side, price, qty` (qty=0 — уровень удалён). ~500k строк/час.
+- delta: `event_time:int64(ms), recv_time:int64, first_update_id:int64, final_update_id:int64, side, price, qty` (qty=0 — уровень удален). ~500k строк/час.
 
 Восстановление книги идет по номерам обновлений, а не по именам файлов. Дельты
 проигрываются по возрастанию (`event_time`, `final_update_id`). Снапшот с
@@ -56,7 +56,7 @@ class WarehouseClient:
     def download_day(self, symbol, exchange, date, dest_root: Path,
                      skip_existing=True) -> list[Path]
 ```
-`download_day` кладёт файлы в `{dest_root}/{symbol}/{exchange}/{date}/{filename}`,
+`download_day` кладет файлы в `{dest_root}/{symbol}/{exchange}/{date}/{filename}`,
 качает во временный `.part` и атомарно `os.replace`. Непустой существующий файл —
 пропуск. На 5xx/таймаут: одна попытка и до трех повторов (паузы 10/30/60 c).
 
@@ -71,7 +71,7 @@ class LocalBook:
     def is_valid(self) -> bool                              # обе стороны непусты и best_bid < best_ask
 ```
 Внутри — dict price→qty на сторону; сортировка только в `top_levels`/`mid`
-(семплируем 1 Гц, это дёшево).
+(семплируем 1 Гц, это дешево).
 
 ### book/sampler.py
 ```python

@@ -4,6 +4,23 @@ All notable changes to the marketglot research projects are recorded here.
 
 ## Unreleased
 
+## 0.6.1 - 2026-12-24
+
+### Added
+
+- `docs/research/audit-2026-12.md`: what the models have shown, which bugs were found, rules for the next experiments.
+  New finding: the trained Transformer predicts whether the price will move, not where. Its direction is right in
+  51.4% of cases, with an interval that includes 50%.
+- `docs/research/related-work.md`: 33 papers and the open source tools worth taking, with licenses.
+- A roadmap in `projects.md`: which projects continue, which are frozen and what brings each one back.
+- `docs/data_sources.md` lists free Binance data the project does not use yet. `aggTrades` has the aggressor side that
+  the design of project 9 assumed to be missing.
+
+### Changed
+
+- The Kronos notes no longer claim a marginal edge: 58.3% against 53.7% on 288 windows is not significant.
+- `docs/superpowers/` is marked as an archive.
+
 ## 0.6.0 - 2026-12-24
 
 ### Added

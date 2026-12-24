@@ -7,6 +7,8 @@ Data source: one-minute candles in `MARKETGLOT_DATA` (default `data/`), see [doc
 
 Each project lives in its own subdirectory: `<project_name>/`.
 
+**What to work on next:** [Roadmap](#roadmap), based on the [December 2026 audit](docs/research/audit-2026-12.md).
+
 ---
 
 ## Project 1: `token_first_transformer` — MVP
@@ -21,7 +23,7 @@ Token-based transformer classifier. Discretizes price deltas into tokens — "ma
 - Train: AdamW, CosineAnnealing, 5-10 epochs, MPS float32
 - Backtest: sequential, SL/TP/max-hold, 0.04% commission
 
-**Spec:** `docs/superpowers/specs/2026-04-21-token-transformer-trading-agent-design.md`
+**Original spec (archive):** [`docs/superpowers/specs/2026-04-21-token-transformer-trading-agent-design.md`](docs/superpowers/specs/2026-04-21-token-transformer-trading-agent-design.md)
 
 ---
 
@@ -130,7 +132,7 @@ Two tracks (see [`docs/research/diffusion-llms.md`](docs/research/diffusion-llms
 
 Encodes the **footprint** (volume-at-price per bar, split by aggressive BUY vs SELL) into a per-bar embedding → transformer over bars → 3-class head.
 
-- **Side attribution (pluggable):** trades carry no aggressor side and are sparse, so the primary source is **order-flow inferred from L2 deltas** (ask-side consumption ≈ aggressive buys, bid-side ≈ sells — an approximation); quote-rule (trades vs reconstructed best bid/ask) and tick-rule as cross-checks; synthetic for notebooks. See `docs/data_sources.md`.
+- **Side attribution (pluggable):** the spec was written for warehouse trades, which carry no aggressor side. The public Binance `aggTrades` archive has it (see `docs/data_sources.md`), so use that first. In the spec the primary source is **order-flow inferred from L2 deltas** (ask-side consumption ≈ aggressive buys, bid-side ≈ sells — an approximation); quote-rule (trades vs reconstructed best bid/ask) and tick-rule as cross-checks; synthetic for notebooks. See `docs/data_sources.md`.
 - **Per-bar features:** buy/sell/delta per price bin, cumulative delta, POC, imbalance stacks, value area, unfinished-auction flags.
 - **Two representations:** footprint-as-image (CNN/MLP) and tokenized "footprint language" (feeds late-fusion / multimodal / MoE and the discrete-diffusion track).
 
@@ -140,6 +142,12 @@ Encodes the **footprint** (volume-at-price per bar, split by aggressive BUY vs S
 
 ## Baselines
 
+### `baselines` — cheap models, the bar for every network
+
+**Status:** Implemented and run on 2024-03 to 2026-02. LightGBM and linear models on 29 candle features, tested walk-forward.
+No direction edge after costs; next-hour volatility is predictable (R² 0.76 against 0.70 for HAR). See
+[`baselines/README.md`](baselines/README.md).
+
 ### `kronos_baseline` — external Kronos → 3-class signal
 
 **Status:** Implemented & run locally. Wrapper (not one of the nine architectures) around the third-party MIT model **Kronos** (candles-as-language foundation model). Loads Kronos once, forecasts `horizon` candles with Monte-Carlo sampling, and reduces to a marketglot 3-class signal (DOWN/FLAT/UP, `[DOWN=0, FLAT=1, UP=2]`) + class probabilities.
@@ -147,6 +155,42 @@ Encodes the **footprint** (volume-at-price per bar, split by aggressive BUY vs S
 - Kronos is **not vendored** — clone it and set `KRONOS_PATH` (auto-detects sibling `../Kronos`).
 - CLI runs on our klines; library API is `KronosSignal.predict_signal(...) -> SignalResult`.
 - Background & analysis: [`docs/research/kronos.md`](docs/research/kronos.md).
+
+---
+
+## Roadmap
+
+Set on 2026-12-24 by the [audit](docs/research/audit-2026-12.md). Papers and tools behind it: [related work](docs/research/related-work.md).
+
+**Rule:** no network is trained until a cheap model shows a signal after costs on the same target and data.
+
+### Decision per project
+
+| Project | Decision | Comes back when |
+|---|---|---|
+| `baselines` | **Continue.** All new targets and data start here | |
+| 1 `token_first_transformer` | Freeze as the reference network | Step 1 or 3 passes. First change then: price step 0.01% instead of 0.05%, about 602 tokens, new checkpoint |
+| 2 `indicator_tokenizer` | Keep as a library | |
+| 3 `late_fusion_agent`, 5 `multimodal_encoder` | Freeze | A second data source passes step 1 or 3 on its own |
+| 4 `orderbook_encoder` | **Continue with cheap models**, collect more days | Its network: step 3 passes. Compare it with [TLOB](https://github.com/LeonardoBerti00/TLOB) |
+| 6 `moe_trading_agent` | Freeze | A volatility target needs more than LightGBM. Then a frozen base with small residual experts, and controls with lagged conditions |
+| 7 `diffusion_orderbook` | Replace with [DeepMarket](https://github.com/LeonardoBerti00/DeepMarket) if a simulator is needed | |
+| 8 `transformer_diffusion_fusion` | Freeze the design | Projects 1 and 4 both show a signal after costs |
+| 9 `footprint_encoder` | Freeze the network, test its features in step 1 | Footprint features improve LightGBM |
+| `kronos_baseline` | Keep as a reference, no finetuning | |
+
+### Steps
+
+| # | Step | Passes when |
+|---|---|---|
+| 1 | **Order flow in `baselines`.** Signed volume from Binance `aggTrades`, then `bookDepth` and open interest. Same folds, direction and volatility | Direction: the 95% interval of the net result per trade is above zero at 18 bps per round trip. Volatility: better than LightGBM on candles in at least 7 of 8 periods |
+| 2 | **Trial ledger.** Every evaluated configuration is written to a file, and the best result is reported with a deflated Sharpe ratio | Before the first tuning run |
+| 3 | **Order book, cheap model first.** At least 60 days, features of the book and its recent changes, a label larger than the costs | Same as direction in step 1 |
+| 4 | **Use of the volatility forecast.** Size positions or skip trades of a rule that already exists | Lower drawdown at the same net result, walk-forward |
+| 5 | **A network.** Same target, data and folds as the step that passed | Beats LightGBM after costs in at least 6 of 8 periods |
+| 6 | **Holdout.** Months from 2026-03 on, opened once with frozen rules | Net result above zero, then a forward run without real orders |
+
+If steps 1 and 3 both fail, direction at these horizons is closed, and the project continues with volatility only.
 
 ---
 
@@ -178,7 +222,7 @@ token_first_transformer ──────────────────�
 | 8 | transformer_diffusion_fusion | Design stage ([SPEC](transformer_diffusion_fusion/SPEC.md)) |
 | 9 | footprint_encoder | Design stage ([SPEC](footprint_encoder/SPEC.md)) |
 
-**Research:** diffusion language models & diffusion for markets — see [`docs/research/diffusion-llms.md`](docs/research/diffusion-llms.md); analysis of **Kronos** (candles-as-language foundation model) and what to adopt — see [`docs/research/kronos.md`](docs/research/kronos.md).
+**Research:** diffusion language models & diffusion for markets — see [`docs/research/diffusion-llms.md`](docs/research/diffusion-llms.md); analysis of **Kronos** (candles-as-language foundation model) and what to adopt — see [`docs/research/kronos.md`](docs/research/kronos.md); [audit](docs/research/audit-2026-12.md) and [related work](docs/research/related-work.md), December 2026.
 
 **Data sources:** OHLCV klines from the public Binance archive (`python -m common.download_klines`); L2 order book via the prod warehouse API / anonymous S3 (collector live since 2026-06-01) or CryptoHFTData for deep history — see `docs/data_sources.md`.
 
