@@ -25,7 +25,7 @@ Step 1 of the roadmap: does order flow add anything to one-minute candles? For d
   exactly after the result: project 1 comes back for direction only when direction passes, or for volatility when
   step 4 passes; project 9 needs 7 of 8 periods.
 - The baselines README reports trades in bps per trade instead of compounded percent. The compounded result of the
-  "every signal" row before costs went from -21.6% to +90.7% when 94 of 210,144 signals were dropped, so it says little.
+  "every signal" row before costs went from -21.6% to +90.7% when 99 of 210,144 signals were dropped, so it says little.
 
 ### Fixed
 
