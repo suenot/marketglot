@@ -7,11 +7,11 @@ from orderbook_encoder.training.trainer import train, compute_class_weights
 
 def _write_day(path, n=60, depth=5, seed=0):
     rng = np.random.default_rng(seed)
-    ts = (np.arange(n, dtype=np.int64)) * 1000
+    ts_us = np.arange(n, dtype=np.int64) * 1_000_000
     # Random walk mid so all three classes appear across the horizon.
     mid = 100.0 + np.cumsum(rng.standard_normal(n) * 0.5)
     features = rng.standard_normal((n, 4 * depth)).astype(np.float32)
-    np.savez_compressed(path, ts=ts, features=features, mid=mid.astype(np.float64))
+    np.savez_compressed(path, ts_us=ts_us, features=features, mid=mid.astype(np.float64))
 
 
 def _make_cfg(tmp_path, depth=5):

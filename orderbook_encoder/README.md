@@ -17,8 +17,10 @@ warehouse (anonymous S3 + REST) -> download_data.py -> raw parquet
 ```
 
 - **Source.** The warehouse market-data service at `warehouse.marketmaker.cc` — a REST API (no auth) for metadata and an anonymous S3 store for files. Hourly `{HH}_snapshot.parquet.zst` and `{HH}_delta.parquet.zst` (zstd parquet, read directly with pandas).
-- **Reconstruction.** For each hour: apply the snapshot (resync), then replay deltas in `(event_time, final_update_id)` order; `qty=0` removes a level. Collector-reconnect rotations (`.1`, `.2`, …) are concatenated and re-sorted.
-- **Sampling.** Walk the `event_time` clock on a 1 Hz grid; at each tick emit the current top-20 levels per side. Invalid books (empty side / crossed) are skipped.
+- **Reconstruction.** Update ids decide what the book is, not file names. Deltas are replayed in `(event_time, final_update_id)` order and `qty=0` removes a level. A snapshot with `last_update_id = S` is loaded right before the update whose `first_update_id` is `S + 1`, because the collector may take it in the middle of its hour. When an id is missing, the book is unknown until the next snapshot. Collector-reconnect rotations (`.1`, `.2`, …) of both snapshots and deltas are read.
+- **Sampling.** Walk the `event_time` clock on a 1 Hz grid; at each tick emit the top-20 levels per side as they were before the first update at or after the tick. There are no samples before the first snapshot of a day, inside a hole in the ids, or while the book is invalid (empty side / crossed).
+- **Exchanges.** The rule needs contiguous update ids. It is checked on Bybit. Binance futures link updates through `pu` and are not supported.
+- **Sample files.** Each `.npz` holds `ts_us` (int64, microseconds), `features` and `mid`. Files built before 0.5.0 have `ts` in milliseconds and a wrong book after mid-hour snapshots: rebuild them with `--force`.
 - **Data is not committed.** Nothing under `data/` is checked in — it is fully re-downloadable from the warehouse via the scripts below.
 
 ## Input representation
@@ -45,7 +47,7 @@ Predict the mid-price move over a **60 s horizon**, as 3 classes with a ±0.05% 
 - `ret = mid[i+h] / mid[i] − 1`, where `h = round(horizon_sec / interval_sec)`
 - `DOWN=0` if `ret < −0.05%`, `UP=2` if `ret > +0.05%`, else `FLAT=1`
 
-Training uses AdamW + class-weighted cross-entropy (weights inverse to train frequencies) and early stopping on validation loss. Windows never cross an `.npz` boundary, and samples spanning a data gap are dropped.
+Training uses AdamW + class-weighted cross-entropy (weights inverse to train frequencies) and early stopping on validation loss. Windows never cross an `.npz` boundary, and a sample is dropped when the time to its target differs from the horizon by more than one sampling interval.
 
 ## Layout
 
@@ -83,7 +85,7 @@ python scripts/train.py        --config configs/smoke.yaml
 
 ## Status
 
-Code complete. Smoke-trained on **1 real day** (XRPUSDT / bybit) to validate the full pipeline. This is a working scaffold, **not a validated trading model** — no performance claims beyond "it trains end-to-end".
+Code complete, **not trained**. The only run was a smoke test on **1 real day** (XRPUSDT / bybit, 2026-06-09), and its samples were built with the sampler that 0.5.0 replaced. It shows that the pipeline runs end to end and nothing about quality.
 
 See [SPEC.md](SPEC.md) for the full design (module contracts, data schemas, reconstruction details). A runnable Kaggle notebook lives at [`../kaggle_notebooks/orderbook_encoder/`](../kaggle_notebooks/orderbook_encoder/).
 

@@ -8,7 +8,7 @@ def _write_npz(path, ts, mid, n_feat=8):
     ts = np.asarray(ts, dtype=np.int64)
     mid = np.asarray(mid, dtype=np.float64)
     features = np.tile(mid[:, None], (1, n_feat)).astype(np.float32)
-    np.savez_compressed(path, ts=ts, features=features, mid=mid)
+    np.savez_compressed(path, ts_us=ts * 1000, features=features, mid=mid)
 
 
 # interval 1s, horizon 2s -> h = 2 rows; threshold 1% on the mid return.

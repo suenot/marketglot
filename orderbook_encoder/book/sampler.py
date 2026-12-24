@@ -1,11 +1,12 @@
 """Turn raw snapshot/delta parquet files into a sampled feature time series.
 
-The book is replayed delta-by-delta and sampled on a fixed time grid (by
+The book is replayed update by update and sampled on a fixed time grid (by
 ``event_time``). Each sample is a flat feature vector plus the mid price.
 """
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
@@ -13,9 +14,8 @@ import pandas as pd
 
 from orderbook_encoder.book.book import LocalBook
 
-# {HH}_snapshot.parquet.zst and {HH}_delta.parquet.zst[.N]
-_SNAPSHOT_RE = re.compile(r"^(\d{2})_snapshot\.parquet\.zst$")
-_DELTA_RE = re.compile(r"^(\d{2})_delta\.parquet\.zst(?:\.(\d+))?$")
+# {HH}_snapshot.parquet.zst[.N] and {HH}_delta.parquet.zst[.N]
+_FILE_RE = re.compile(r"^(\d{2})_(snapshot|delta)\.parquet\.zst(?:\.\d+)?$")
 
 
 def features_from_book(book: LocalBook, depth: int) -> tuple[np.ndarray, float] | None:
@@ -63,99 +63,102 @@ def _side_features(
     return off, qty
 
 
-def _scan_hours(day_dir: Path) -> dict[str, dict]:
-    """Group files in ``day_dir`` by hour into ``{snapshot, deltas}`` entries."""
-    hours: dict[str, dict] = {}
-    for path in day_dir.iterdir():
-        if not path.is_file():
-            continue
-        m = _SNAPSHOT_RE.match(path.name)
-        if m:
-            hours.setdefault(m.group(1), {"snapshot": None, "deltas": []})
-            hours[m.group(1)]["snapshot"] = path
-            continue
-        m = _DELTA_RE.match(path.name)
-        if m:
-            rotation = int(m.group(2)) if m.group(2) is not None else 0
-            hours.setdefault(m.group(1), {"snapshot": None, "deltas": []})
-            hours[m.group(1)]["deltas"].append((rotation, path))
+def _files(day_dir: Path, kind: str) -> dict[str, list[Path]]:
+    """Files of one kind (``snapshot`` or ``delta``) by hour, reconnect rotations included."""
+    hours: dict[str, list[Path]] = {}
+    for path in sorted(day_dir.iterdir()):
+        match = _FILE_RE.match(path.name)
+        if match and match.group(2) == kind:
+            hours.setdefault(match.group(1), []).append(path)
     return hours
 
 
-def _load_deltas(delta_files: list[tuple[int, Path]]) -> pd.DataFrame | None:
-    """Concatenate delta rotations and sort by replay order."""
-    if not delta_files:
-        return None
-    frames = [pd.read_parquet(path) for _, path in sorted(delta_files)]
-    df = pd.concat(frames, ignore_index=True)
-    df = df.sort_values(["event_time", "final_update_id"], kind="stable")
-    return df.reset_index(drop=True)
+def _load_snapshots(day_dir: Path) -> dict[int, tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    """Map the id of the last update a snapshot contains to its ``(prices, qtys, sides)``."""
+    snapshots = {}
+    for path in (path for paths in _files(day_dir, "snapshot").values() for path in paths):
+        for last_id, levels in pd.read_parquet(path).groupby("last_update_id"):
+            snapshots[int(last_id)] = _levels(levels)
+    return snapshots
+
+
+def _updates(day_dir: Path) -> Iterator[tuple[int, int, int, tuple[np.ndarray, np.ndarray, np.ndarray]]]:
+    """Yield ``(event_time, first_id, last_id, (prices, qtys, sides))`` in replay order."""
+    for _, paths in sorted(_files(day_dir, "delta").items()):
+        rows = pd.concat([pd.read_parquet(path) for path in paths], ignore_index=True)
+        rows = rows.sort_values(["event_time", "final_update_id"], kind="stable")
+        event_time, first_id, last_id = (rows[name].to_numpy()
+                                         for name in ("event_time", "first_update_id", "final_update_id"))
+        prices, qtys, sides = _levels(rows)
+        # One update is several rows with the same id.
+        starts = np.flatnonzero(np.diff(last_id, prepend=last_id[:1] - 1))
+        for start, end in zip(starts, np.append(starts[1:], len(rows))):
+            yield (int(event_time[start]), int(first_id[start]), int(last_id[start]),
+                   (prices[start:end], qtys[start:end], sides[start:end]))
+
+
+def _levels(rows: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    return rows["price"].to_numpy(), rows["qty"].to_numpy(), rows["side"].astype(str).to_numpy()
 
 
 def sample_day(day_dir: Path, depth: int, interval_sec: float) -> dict | None:
     """Replay a full day and sample features on a fixed time grid.
 
-    Hours are processed in ascending order. For each hour: if a snapshot file
-    exists, apply it (resync); then replay the hour's deltas (rotations
-    concatenated and sorted by ``event_time, final_update_id``) row by row,
-    advancing the per-hour clock by ``event_time``. A sample is emitted on each
-    grid tick spaced ``interval_sec`` apart (by event_time), holding the book
-    state reached by that tick. Ticks where the book is invalid are skipped.
+    The exchange numbers its updates one by one, so the ids decide what the book
+    is. A snapshot is loaded right before the update that follows it, never at
+    the start of its hour: the collector may take it in the middle. When an id
+    is missing, the book is unknown and there are no samples until the next
+    snapshot. A pause without a missing id is a quiet market and is sampled.
+    This fits feeds with contiguous ids (checked on Bybit). Binance futures link
+    updates through ``pu`` instead and are not supported.
 
-    Returns ``{'ts': int64 (T,) ms, 'features': float32 (T, 4*depth),
+    A sample at a multiple of ``interval_sec`` holds the book before the first
+    update at or after that time. Samples of an invalid book are skipped.
+
+    Returns ``{'ts_us': int64 (T,), 'features': float32 (T, 4*depth),
     'mid': float64 (T,)}`` or ``None`` when the day has no valid samples.
     """
     day_dir = Path(day_dir)
     if not day_dir.exists():
         return None
 
-    hours = _scan_hours(day_dir)
+    snapshots = _load_snapshots(day_dir)
     interval_ms = int(round(interval_sec * 1000))
 
     book = LocalBook()
+    book_id: int | None = None  # last update in the book, None while the book is unknown
+    next_tick = 0
     ts_out: list[int] = []
     feat_out: list[np.ndarray] = []
     mid_out: list[float] = []
 
-    for hour in sorted(hours):
-        entry = hours[hour]
-        if entry["snapshot"] is not None:
-            snap = pd.read_parquet(entry["snapshot"])
-            book.apply_snapshot(
-                snap["price"].to_numpy(),
-                snap["qty"].to_numpy(),
-                snap["side"].astype(str).to_numpy(),
-            )
-
-        deltas = _load_deltas(entry["deltas"])
-        if deltas is None or len(deltas) == 0:
+    for event_time, first_id, last_id, levels in _updates(day_dir):
+        if first_id - 1 in snapshots:
+            if book_id != first_id - 1:
+                next_tick = -(-event_time // interval_ms) * interval_ms
+            book.apply_snapshot(*snapshots[first_id - 1])
+            book_id = first_id - 1
+        if book_id is not None and first_id != book_id + 1:
+            book_id = None
+        if book_id is None:
             continue
 
-        event_time = deltas["event_time"].to_numpy()
-        prices = deltas["price"].to_numpy()
-        qtys = deltas["qty"].to_numpy()
-        sides = deltas["side"].astype(str).to_numpy()
-
-        # Grid anchored at the first delta of the hour.
-        next_tick = int(event_time[0])
-        for i in range(len(deltas)):
-            t = int(event_time[i])
-            # Emit one sample per crossed grid tick before applying this row.
-            while t >= next_tick:
-                out = features_from_book(book, depth)
-                if out is not None:
-                    vector, mid = out
-                    ts_out.append(next_tick)
-                    feat_out.append(vector)
-                    mid_out.append(mid)
-                next_tick += interval_ms
-            book.apply_delta((prices[i],), (qtys[i],), (sides[i],))
+        while next_tick <= event_time:
+            out = features_from_book(book, depth)
+            if out is not None:
+                vector, mid = out
+                ts_out.append(next_tick * 1000)
+                feat_out.append(vector)
+                mid_out.append(mid)
+            next_tick += interval_ms
+        book.apply_delta(*levels)
+        book_id = last_id
 
     if not ts_out:
         return None
 
     return {
-        "ts": np.asarray(ts_out, dtype=np.int64),
+        "ts_us": np.asarray(ts_out, dtype=np.int64),
         "features": np.stack(feat_out).astype(np.float32),
         "mid": np.asarray(mid_out, dtype=np.float64),
     }

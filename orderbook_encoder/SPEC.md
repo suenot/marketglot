@@ -18,8 +18,12 @@
 - snapshot: `ts:int64(ms), last_update_id:int64, side:category(bid|ask), price:float64, qty:float64` (~200 уровней на сторону).
 - delta: `event_time:int64(ms), recv_time:int64, first_update_id:int64, final_update_id:int64, side, price, qty` (qty=0 — уровень удалён). ~500k строк/час.
 
-Восстановление книги на момент T: последний снапшот ≤ T, затем проигрыш дельт по
-возрастанию (`event_time`, `final_update_id`) до T.
+Восстановление книги идет по номерам обновлений, а не по именам файлов. Дельты
+проигрываются по возрастанию (`event_time`, `final_update_id`). Снапшот с
+`last_update_id = S` загружается прямо перед обновлением с `first_update_id = S + 1`:
+коллектор может снять его в середине часа. Если номер пропущен, книга неизвестна до
+следующего снапшота. Правило требует номеров подряд (проверено на Bybit); фьючерсы
+Binance связывают обновления через `pu` и не поддерживаются.
 
 ## Структура проекта (как у соседей: token_first_transformer и др.)
 
@@ -54,7 +58,7 @@ class WarehouseClient:
 ```
 `download_day` кладёт файлы в `{dest_root}/{symbol}/{exchange}/{date}/{filename}`,
 качает во временный `.part` и атомарно `os.replace`. Непустой существующий файл —
-пропуск. Ретраи на 5xx/таймаут: 3 раза (10/30/60 c).
+пропуск. На 5xx/таймаут: одна попытка и до трех повторов (паузы 10/30/60 c).
 
 ### book/book.py
 ```python
@@ -74,25 +78,27 @@ class LocalBook:
 def features_from_book(book: LocalBook, depth: int) -> tuple[np.ndarray, float] | None
     # (вектор float32 формы (4*depth,), mid); None если book невалиден
 def sample_day(day_dir: Path, depth: int, interval_sec: float) -> dict | None
-    # {'ts': int64 (T,) ms, 'features': float32 (T, 4*depth), 'mid': float64 (T,)}
-    # None если в дне нет ни одного валидного часа
+    # {'ts_us': int64 (T,) µs, 'features': float32 (T, 4*depth), 'mid': float64 (T,)}
+    # None если в дне нет ни одного валидного семпла
 ```
 Раскладка фич: `[bid_off×D, bid_qty×D, ask_off×D, ask_qty×D]`, где
 `off = |price - mid| / mid`, `qty = log1p(qty)`. Если уровней меньше D — паддинг:
 off повторяет самый глубокий доступный уровень, qty = 0.
 
-`sample_day`: часы в отсортированном порядке; на каждый час — если есть снапшот,
-применить его (ресинк); дельты часа (включая ротации `.1`, `.2` — конкатенировать
-и отсортировать по `event_time, final_update_id`) проигрывать по строкам; часы по
-своему clock'у `event_time`. Семпл на каждый тик сетки `interval_sec` (по
-event_time): эмитим текущее состояние книги. Невалидная книга → тик пропускается.
+`sample_day`: дельты часа (включая ротации `.1`, `.2`) склеиваются и сортируются по
+`event_time, final_update_id`, строки с одним номером применяются как одно обновление.
+Снапшоты (тоже с ротациями) загружаются по правилу номеров выше. Сетка времени одна на
+весь день: тики кратны `interval_sec` по `event_time`. Семпл на тике содержит книгу до
+первого обновления с временем не раньше тика. Пауза без пропуска номеров (тихий рынок)
+семплируется. До первого снапшота, внутри дырки в номерах и при невалидной книге
+семплов нет.
 
 ### scripts/download_data.py / build_samples.py
 CLI (argparse): `--config configs/default.yaml`, `--dates 2026-06-01:2026-06-09`
 (диапазон включительно) или `--dates 2026-06-09` (один день); пути и
 symbol/exchange — из конфига. `build_samples.py` пишет
 `{samples_dir}/{symbol}/{exchange}/{date}.npz` (np.savez_compressed, ключи
-`ts, features, mid`), пропускает уже существующие npz если не задан `--force`.
+`ts_us, features, mid`), пропускает уже существующие npz если не задан `--force`.
 
 ### dataset/orderbook_dataset.py
 ```python
@@ -105,8 +111,8 @@ def build_splits(cfg: dict) -> tuple[OrderbookDataset, OrderbookDataset, Orderbo
 ```
 Метка: `h = round(horizon_sec / interval_sec)`; `ret = mid[i+h]/mid[i] - 1`;
 UP(2) если `ret > threshold_pct/100`, DOWN(0) если `< -…`, иначе FLAT(1).
-Окна не пересекают границу npz-файла. Если `ts[i+h] - ts[i]` отличается от
-`horizon_sec*1000` больше чем вдвое (дырка в данных) — семпл выбрасывается
+Окна не пересекают границу npz-файла. Если `ts_us[i+h] - ts_us[i]` отличается от
+`horizon_sec * 1e6` больше чем на один интервал семплирования (дырка в данных), семпл выбрасывается
 (индексация валидных пар строится в `__init__`).
 
 ### models/orderbook_mlp.py
@@ -133,15 +139,14 @@ matrix) — формат как у соседних проектов.
 
 ## Тесты
 
-pytest, без сети, синтетические данные. Прогон:
-`pytest orderbook_encoder/tests -x -q`
-из корня `orderbook_encoder` (в этой виртуалке есть torch/pandas/pyarrow/pytest;
-свою .venv не создавать — torch тяжёлый).
+pytest, без сети, синтетические данные. Прогон из корня репозитория:
+`pytest orderbook_encoder` (установка одна на весь репозиторий, см. корневой README).
 
 - data-pipeline: `test_book.py` (снапшот, дельта, удаление уровня qty=0, top_levels,
   mid, is_valid на пустой/скрещенной книге), `test_sampler.py` (синтетические
   parquet-файлы во tmp_path: снапшот+дельты → ожидаемые фичи/mid/паддинг; ротация
-  `.1`), `test_client.py` (формирование URL и путей, skip_existing — без сети,
+  `.1`, снапшот в середине часа, пропуск номера, тихий рынок), `test_scripts.py`
+  (сборка семплов и чтение их датасетом), `test_client.py` (формирование URL и путей, skip_existing — без сети,
   download мокается через monkeypatch urlopen).
 - model-training: `test_dataset.py` (метки UP/FLAT/DOWN по синтетическому mid,
   выбрасывание семплов с дыркой по ts, непересечение границ файлов),
@@ -151,5 +156,5 @@ pytest, без сети, синтетические данные. Прогон:
 ## Стиль
 
 Как в соседних проектах: короткие модули, докстринги на английском, type hints,
-без лишних абстракций. Импорты внутри проекта — относительно корня проекта
-(`from book.book import LocalBook`), как у соседей.
+без лишних абстракций. Импорты по полному имени от корня репозитория
+(`from orderbook_encoder.book.book import LocalBook`), как у соседей.

@@ -1,7 +1,7 @@
 """Dataset over sampled order book npz files.
 
 Each npz holds one day of 1 Hz samples with keys:
-    ts:       int64 (T,)  millisecond timestamps
+    ts_us:    int64 (T,)  microsecond timestamps
     features: float32 (T, 4*depth)
     mid:      float64 (T,)  mid-price
 
@@ -12,8 +12,8 @@ Labels predict the mid-price move over ``horizon_sec``:
     FLAT(1) otherwise
 
 Windows never cross npz-file boundaries. A pair (i, i+h) whose timestamp gap
-deviates from ``horizon_sec*1000`` by more than that amount (a hole in the data)
-is dropped. The list of valid (file, i) pairs is built once in ``__init__``.
+deviates from ``horizon_sec`` by more than one sampling interval (a hole in the
+data) is dropped. The list of valid (file, i) pairs is built once in ``__init__``.
 """
 from __future__ import annotations
 
@@ -45,10 +45,10 @@ class OrderbookDataset(Dataset):
         # (file_index, i): the row i and its partner i+h are both valid.
         self._pairs: list[tuple[int, int]] = []
 
-        gap_ms = horizon_sec * 1000.0
+        horizon_us = horizon_sec * 1e6
         for path in npz_paths:
             with np.load(path) as data:
-                ts = data["ts"].astype(np.int64)
+                ts = data["ts_us"].astype(np.int64)
                 feats = data["features"].astype(np.float32)
                 mid = data["mid"].astype(np.float64)
             file_idx = len(self._features)
@@ -64,7 +64,7 @@ class OrderbookDataset(Dataset):
                 j = i + self.h
                 # A missing tick may stretch a nominal 60-second target into
                 # nearly two minutes. Allow only one sampling interval of drift.
-                if abs((ts[j] - ts[i]) - gap_ms) > interval_sec * 1000.0:
+                if abs((ts[j] - ts[i]) - horizon_us) > interval_sec * 1e6:
                     continue
                 self._pairs.append((file_idx, i))
 
