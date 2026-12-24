@@ -66,6 +66,24 @@ def test_price_vs_sma_shape(ohlcv):
     assert len(pvs) == len(ohlcv["close"])
 
 
+@pytest.mark.parametrize("name", ["atr", "macd_hist"])
+def test_price_moves_are_measured_relative_to_the_price(ohlcv, name):
+    comp = IndicatorComputer()
+    scaled = {key: values * 8 if key != "volume" else values for key, values in ohlcv.items()}
+    np.testing.assert_allclose(comp.compute_all(scaled)[name], comp.compute_all(ohlcv)[name], rtol=1e-6)
+
+
+def test_series_restarts_after_a_gap(ohlcv):
+    comp = IndicatorComputer()
+    timestamps = np.arange(200) * 60
+    timestamps[120:] += 600
+    result = comp.compute_series(timestamps, ohlcv)
+    tail = comp.compute_all({key: values[120:] for key, values in ohlcv.items()})
+    head = comp.compute_all({key: values[:120] for key, values in ohlcv.items()})
+    for name, values in result.items():
+        np.testing.assert_array_equal(values, np.concatenate([head[name], tail[name]]), err_msg=name)
+
+
 def test_compute_all(ohlcv):
     comp = IndicatorComputer()
     result = comp.compute_all(ohlcv)

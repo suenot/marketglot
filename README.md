@@ -66,7 +66,7 @@ denoising instead of autoregression, for higher local throughput. See
 | 1 | [`token_first_transformer`](token_first_transformer/) | Discretize price deltas / vol / volume into tokens, train a small transformer classifier | ✅ Code complete · first held-out trading result negative |
 | 2 | [`indicator_tokenizer`](indicator_tokenizer/) | Quantile-bucketize technical indicators (RSI, MACD, BB %B, ATR, VR, PVS) into per-indicator vocabularies | ✅ Code complete · boundaries fitted |
 | 3 | [`late_fusion_agent`](late_fusion_agent/) | Train one model per modality, fuse their logits with a lightweight meta-model | ✅ Code complete |
-| 4 | [`orderbook_encoder`](orderbook_encoder/) | Reconstruct the L2 book from warehouse snapshots+deltas, encode top-20 levels with a deep MLP → 64-dim embedding | ✅ Code complete · smoke-trained on real data |
+| 4 | [`orderbook_encoder`](orderbook_encoder/) | Reconstruct the L2 book from warehouse snapshots+deltas, encode top-20 levels with a deep MLP → 64-dim embedding | ✅ Code complete · pipeline checked on real data |
 | 5 | [`multimodal_encoder`](multimodal_encoder/) | One end-to-end transformer over candle **and** indicator tokens via separate encoders + fusion | ✅ Code complete |
 | 6 | [`moe_trading_agent`](moe_trading_agent/) | Mixture-of-Experts transformer with sparse top-k routing and load-balancing loss | ✅ Code complete |
 | 7 | [`diffusion_orderbook`](diffusion_orderbook/) | Diffusion model over order-book microstructure, conditioned on price-action context; inpainting-based forecasting | 📐 Design ([SPEC](diffusion_orderbook/SPEC.md)) |

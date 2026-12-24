@@ -1,37 +1,35 @@
 """Convert marketglot parquet klines -> Kronos finetune CSV.
 
-Kronos finetune_csv expects columns: timestamps, open, high, low, close, volume, amount.
+Exports the training split by default: validation, test and later months must
+not get into finetuning. Kronos finetune_csv expects columns: timestamps, open,
+high, low, close, volume, amount.
 """
 from __future__ import annotations
 
 import argparse
-import glob
-import os
 from pathlib import Path
 
 import pandas as pd
 
-DEFAULT_DATA_ROOT = os.environ.get("MARKETGLOT_DATA", "data")
+from common.config import data_root
+from kronos_baseline.klines import load_klines, split_months
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    start, end = split_months("train")
     ap = argparse.ArgumentParser(description="parquet klines -> Kronos finetune CSV")
     ap.add_argument("--symbol", default="BTCUSDT")
-    ap.add_argument("--data-root", default=DEFAULT_DATA_ROOT)
+    ap.add_argument("--data-root", default=data_root())
     ap.add_argument("--granularity", default="klines_1m")
-    ap.add_argument("--days", type=int, default=0, help="keep only the last N days (0 = all history)")
+    ap.add_argument("--start", default=start, help="first month (default: %(default)s, the training split)")
+    ap.add_argument("--end", default=end, help="last month (default: %(default)s, the training split)")
+    ap.add_argument("--days", type=int, default=0, help="keep only the last N days of the range (0 = all)")
     ap.add_argument("--out", required=True)
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
 
-    files = sorted(glob.glob(f"{a.data_root}/{a.symbol}/{a.granularity}/*.parquet"))
-    if not files:
-        raise FileNotFoundError(f"no parquet under {a.data_root}/{a.symbol}/{a.granularity}")
-    df = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
-    df = df.sort_values("timestamp").reset_index(drop=True)
-    df["timestamps"] = pd.to_datetime(df["timestamp"], unit="s")
+    df = load_klines(a.data_root, a.symbol, a.granularity, start=a.start, end=a.end)
     if a.days > 0:
-        cutoff = df["timestamps"].max() - pd.Timedelta(days=a.days)
-        df = df[df["timestamps"] >= cutoff].reset_index(drop=True)
+        df = df[df["timestamps"] > df["timestamps"].max() - pd.Timedelta(days=a.days)]
     if "amount" not in df.columns:
         df["amount"] = 0.0
 

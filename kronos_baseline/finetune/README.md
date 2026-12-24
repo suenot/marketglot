@@ -15,6 +15,7 @@ process).
 #    install the dependencies: uv pip install -e ".[kronos]"
 
 # 1) export our klines to Kronos CSV format (timestamps,open,high,low,close,volume,amount)
+#    only the training split is exported; --days counts back from its end, --start/--end change the months
 python kronos_baseline/finetune/prepare_csv.py --symbol BTCUSDT --days 20 \
     --out kronos_baseline/finetune/data/BTCUSDT_1m_20d.csv
 
@@ -52,6 +53,9 @@ KRONOS_PATH=../Kronos python kronos_baseline/finetune/run_finetune_mps.py \
 
 Each session finishes on its own (no manual kill needed) and saves; the next picks
 up where it left off. `--no-resume` starts fresh from pretrained Kronos.
+
+A resumed model keeps everything it has already seen. If `--out-dir` holds a predictor finetuned
+on a CSV exported before 0.5.0, it may have seen test months: start again in a new `--out-dir`.
 
 ## Notes
 

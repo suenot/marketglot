@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+import pyarrow.parquet as pq
 
 
 @dataclass
@@ -173,3 +174,29 @@ class BacktestEngine:
             trades=trades,
             equity_curve=equity_curve,
         )
+
+
+def backtest_dataset(dataset, predictions: np.ndarray, rules: dict) -> BacktestResult:
+    """Trade the predictions of a ``KlinesDataset`` under the ``backtest`` section of a config.
+
+    A prediction is known at the close of the last bar of its window, so the
+    engine fills it at the next open.
+    """
+    bars = [pq.read_table(path, columns=["timestamp", "open", "close"]) for path in dataset.file_paths]
+    timestamps, opens, closes = (np.concatenate([month[name].to_numpy() for month in bars])
+                                 for name in ("timestamp", "open", "close"))
+    if np.any(np.diff(timestamps) != 60):
+        raise ValueError("test candles contain time gaps; select a continuous 1m period for backtest")
+    return BacktestEngine(**rules).run(closes, predictions, opens=opens,
+                                       signal_indices=dataset.sample_starts + dataset.seq_len - 1)
+
+
+def print_result(result: BacktestResult) -> None:
+    print("\nBacktest Results:")
+    print(f"  Total PnL:     {result.total_pnl:+.2%}")
+    print(f"  Sharpe:        {result.sharpe:.2f}")
+    print(f"  Max Drawdown:  {result.max_drawdown:.2%}")
+    print(f"  Win Rate:      {result.win_rate:.2%}")
+    print(f"  Trade Count:   {result.trade_count}")
+    print(f"  Profit Factor: {result.profit_factor:.2f}")
+    print(f"  Avg Duration:  {result.avg_duration:.1f} candles")

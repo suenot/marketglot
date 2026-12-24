@@ -4,6 +4,8 @@ from pathlib import Path
 
 import numpy as np
 
+from indicator_tokenizer.indicators.computer import INDICATORS
+
 
 class FixedBoundaries:
     """Encodes values into bins defined by fixed threshold array."""
@@ -70,7 +72,7 @@ class IndicatorTokenizer:
         self.price_vs_sma = QuantileBoundaries(n_bins=5)
 
         self._quantile_fields = ["macd_hist", "atr", "volume_ratio", "price_vs_sma"]
-        self._all_fields = ["rsi", "macd_hist", "bollinger_pctb", "atr", "volume_ratio", "price_vs_sma"]
+        self._all_fields = list(INDICATORS)
 
     def fit(self, indicators: dict[str, np.ndarray]) -> None:
         for field in self._quantile_fields:

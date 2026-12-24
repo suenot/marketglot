@@ -48,11 +48,10 @@ Sequence length 128; labels from a 60-step horizon with a 0.0015 threshold.
 ```
 multimodal_encoder/
 ├── configs/      # default.yaml — data, tokenizer, model, training
-├── dataset/      # MultimodalDataset: load parquet, tokenize, build labels
 ├── models/       # MultimodalEncoder (candle + indicator + fusion transformer)
 ├── training/     # Trainer: AdamW, cosine schedule, weighted-F1 early stopping
-├── scripts/      # train.py, evaluate.py
-└── tests/        # dataset, model, integration tests
+├── scripts/      # train.py, evaluate.py, backtest.py
+└── tests/        # model, integration and script tests
 ```
 
 ## Quickstart
@@ -72,6 +71,7 @@ Train and evaluate (one-minute candles are read from `MARKETGLOT_DATA`, default
 ```bash
 python scripts/train.py --config configs/default.yaml
 python scripts/evaluate.py --config configs/default.yaml --checkpoint checkpoints/best.pt
+python scripts/backtest.py --config configs/default.yaml --checkpoint checkpoints/best.pt
 ```
 
 ## Status

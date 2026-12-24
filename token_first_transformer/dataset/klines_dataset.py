@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Self
 
 import numpy as np
 import pyarrow.parquet as pq
@@ -80,6 +81,7 @@ class KlinesDataset:
         n_bins: int = 8,
         tokenizers: tuple[DeltaTokenizer, BucketTokenizer, BucketTokenizer] | None = None,
     ) -> None:
+        self.file_paths = file_paths
         self.seq_len = seq_len
         self.target_horizon = target_horizon
         self.target_threshold = target_threshold
@@ -88,6 +90,25 @@ class KlinesDataset:
             file_paths, range_pct, step_pct, n_bins
         )
         self._load_data(file_paths)
+
+    @classmethod
+    def from_config(cls, cfg: dict, split: str, tokenizers: tuple | None = None) -> Self:
+        """Build the ``train``, ``val`` or ``test`` split of a project config."""
+        data, sequence, tokenizer = cfg["data"], cfg["sequence"], cfg["tokenizer"]
+        start, end = data[f"{split}_months"]
+        files = make_split(Path(data["data_dir"]), start, end, symbol=data["symbol"])
+        if not files:
+            raise ValueError(f"No {data['symbol']} candles for the {split} split ({start}..{end}) "
+                             f"in {data['data_dir']}")
+        return cls(files, seq_len=sequence["length"], target_horizon=sequence["target_horizon"],
+                   target_threshold=sequence["target_threshold"], range_pct=tokenizer["delta"]["range_pct"],
+                   step_pct=tokenizer["delta"]["step_pct"], n_bins=tokenizer["bucket"]["n_bins"],
+                   tokenizers=tokenizers)
+
+    @property
+    def tokenizers(self) -> tuple:
+        """The fitted tokenizers, in the form the constructor and ``save_tokenizers`` take."""
+        return self.delta_tok, self.vol_tok, self.vb_tok
 
     def _load_data(self, file_paths: list[Path]) -> None:
         frames = [_load_month(p) for p in file_paths]
@@ -105,18 +126,22 @@ class KlinesDataset:
         valid = invalid_prefix[candidate_starts + window - 1] == invalid_prefix[candidate_starts]
         self.sample_starts = candidate_starts[valid]
         self._len = len(self.sample_starts)
+        self._labels = self._label_windows()
 
-    def __len__(self) -> int:
-        return self._len
-
-    def labels(self) -> np.ndarray:
-        """Return labels for exactly the timestamp-valid training windows."""
+    def _label_windows(self) -> np.ndarray:
         ends = self.sample_starts + self.seq_len
         current_close = self.closes[ends - 1]
         target_close = self.closes[ends + self.target_horizon - 1]
         delta = (target_close - current_close) / current_close
         return np.where(delta > self.target_threshold, 2,
                         np.where(delta < -self.target_threshold, 0, 1))
+
+    def __len__(self) -> int:
+        return self._len
+
+    def labels(self) -> np.ndarray:
+        """Return the label of every window, the same ones the samples carry."""
+        return self._labels
 
     def __getitem__(self, idx: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, int]:
         start = int(self.sample_starts[idx])
@@ -138,15 +163,4 @@ class KlinesDataset:
         vb_ids = self.vb_tok.encode_batch(log_vol)
         vb_ids[0] = self.vb_tok.pad_id
 
-        target_close = self.closes[end + self.target_horizon - 1]
-        current_close = self.closes[end - 1]
-        delta = (target_close - current_close) / current_close
-
-        if delta > self.target_threshold:
-            label = 2
-        elif delta < -self.target_threshold:
-            label = 0
-        else:
-            label = 1
-
-        return delta_ids, vol_ids, vb_ids, label
+        return delta_ids, vol_ids, vb_ids, int(self._labels[idx])

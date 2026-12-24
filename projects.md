@@ -32,7 +32,7 @@ Token-based transformer classifier. Discretizes price deltas into tokens — "ma
 Bucketize technical indicators (RSI, MACD, Bollinger %B, ATR, Volume Ratio, Price vs SMA) into discrete tokens. Each indicator gets its own vocabulary.
 
 - Vocab sizes: RSI=7, MACD=9, BB=7, ATR=8, VR=7, PVS=7
-- Boundaries saved to `indicator_tokenizer/boundaries/*.npy` (fitted on 1.26M values per indicator)
+- Boundaries saved to `indicator_tokenizer/boundaries/*.npy` (fitted on 1,268,640 candles, 2023-02 to 2025-06)
 
 **Output:** `indicator_tokenizer/` module with fitted quantile boundaries saved to disk.
 
@@ -55,7 +55,7 @@ Each data source trains its own independent model. A lightweight meta-model comb
 
 ## Project 4: `orderbook_encoder` — Order Book MLP Embeddings
 
-**Status:** Code complete. Smoke-trained on 1 real day (XRPUSDT/bybit).
+**Status:** Code complete. Not trained: one smoke run on 1 real day (XRPUSDT/bybit), made before the book reconstruction was fixed in 0.5.0.
 
 L2 order book data is served by the prod warehouse API (`warehouse.marketmaker.cc`, anonymous S3) — see `docs/data_sources.md`. Collector live since 2026-06-01, history grows daily; deep history available from CryptoHFTData (cryptohftdata.com).
 
@@ -92,7 +92,7 @@ Full MoE architecture where different "experts" specialize in different market r
 - 8 experts per MoE layer, top_k=2, 4 MoE transformer layers
 - Same input pipeline as multimodal_encoder (candle + indicator tokens)
 - Loss = CrossEntropy + 0.01 * aux_loss
-- ~10-15M params total, sparse activation
+- 18M params total, sparse activation
 
 **Dependencies:** projects 1 and 2 (complete).
 
@@ -171,7 +171,7 @@ token_first_transformer ──────────────────�
 | 1 | token_first_transformer | Code complete; held-out trading result negative |
 | 2 | indicator_tokenizer | Code complete, boundaries fitted |
 | 3 | late_fusion_agent | Code complete |
-| 4 | orderbook_encoder | Code complete, smoke-trained on real data |
+| 4 | orderbook_encoder | Code complete, pipeline checked on real data |
 | 5 | multimodal_encoder | Code complete |
 | 6 | moe_trading_agent | Code complete |
 | 7 | diffusion_orderbook | Design stage ([SPEC](diffusion_orderbook/SPEC.md)) |

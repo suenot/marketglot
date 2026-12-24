@@ -15,18 +15,18 @@ from __future__ import annotations
 import argparse
 import glob
 import json
-import os
 import time
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from common.config import data_root
+from kronos_baseline.klines import load_klines, split_months
 from kronos_baseline.kronos_signal import (
     KronosSignal, classify_return, CLASS_NAMES, DOWN, FLAT, UP,
 )
 
-DEFAULT_DATA_ROOT = os.environ.get("MARKETGLOT_DATA", "data")
 MAJORS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT",
           "ADAUSDT", "AVAXUSDT", "LINKUSDT", "LTCUSDT", "TRXUSDT", "DOTUSDT"]
 
@@ -42,13 +42,6 @@ def pick_symbols(data_root: str, n: int, seed: int) -> list[str]:
             break
         chosen.append(s)
     return chosen[:n]
-
-
-def load_series(data_root: str, symbol: str, max_files: int) -> pd.DataFrame:
-    files = sorted(glob.glob(f"{data_root}/{symbol}/klines_1m/*.parquet"))[-max_files:]
-    df = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
-    df["timestamps"] = pd.to_datetime(df["timestamp"], unit="s")
-    return df
 
 
 def build_windows(df, symbol, lookback, horizon, n_windows, rng):
@@ -72,9 +65,11 @@ def build_windows(df, symbol, lookback, horizon, n_windows, rng):
     return out
 
 
-def main() -> None:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    # The months before the test split are validation, the months after it are the holdout.
+    first_month, last_month = split_months("test")
     ap = argparse.ArgumentParser(description="Evaluate Kronos baseline on marketglot klines")
-    ap.add_argument("--data-root", default=DEFAULT_DATA_ROOT)
+    ap.add_argument("--data-root", default=data_root())
     ap.add_argument("--n-symbols", type=int, default=12)
     ap.add_argument("--symbols", nargs="*", default=None, help="explicit symbols (overrides --n-symbols)")
     ap.add_argument("--windows-per-symbol", type=int, default=30)
@@ -83,14 +78,23 @@ def main() -> None:
     ap.add_argument("--threshold", type=float, default=0.15)
     ap.add_argument("--sample-count", type=int, default=5)
     ap.add_argument("--batch-size", type=int, default=16)
-    ap.add_argument("--max-files", type=int, default=6, help="how many recent monthly files to load")
+    ap.add_argument("--start", default=first_month, help="first month to load (default: %(default)s, the start of the test split)")
+    ap.add_argument("--end", default=last_month, help="last month to load (default: %(default)s, the end of the test split)")
+    ap.add_argument("--max-files", type=int, default=0, help="load only the last N of these months (default: all)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--model", default="NeoQuasar/Kronos-small")
     ap.add_argument("--tokenizer", default="NeoQuasar/Kronos-Tokenizer-base")
     ap.add_argument("--device", default=None)
     ap.add_argument("--out", default=None)
-    args = ap.parse_args()
+    return ap.parse_args(argv)
 
+
+def load_symbol(args: argparse.Namespace, symbol: str) -> pd.DataFrame:
+    return load_klines(args.data_root, symbol, start=args.start, end=args.end, max_files=args.max_files)
+
+
+def main() -> None:
+    args = parse_args()
     rng = np.random.default_rng(args.seed)
     symbols = args.symbols or pick_symbols(args.data_root, args.n_symbols, args.seed)
     print(f"symbols ({len(symbols)}): {symbols}")
@@ -98,7 +102,7 @@ def main() -> None:
     windows = []
     for s in symbols:
         try:
-            df = load_series(args.data_root, s, args.max_files)
+            df = load_symbol(args, s)
         except Exception as e:
             print(f"  skip {s}: {e}")
             continue
@@ -157,7 +161,7 @@ def main() -> None:
 
     print("\n================ RESULTS ================")
     print(f"windows={len(R)}  symbols={R.symbol.nunique()}  horizon={args.horizon}  thr=+-{args.threshold}%")
-    print(f"\nactual class balance: " +
+    print("\nactual class balance: " +
           "  ".join(f"{CLASS_NAMES[c]}={(R.act_label==c).mean():.2f}" for c in (DOWN, FLAT, UP)))
     print(f"\n3-class accuracy : {acc3:.3f}   (most-frequent baseline {mfc_acc:.3f}, "
           f"lift {acc3-mfc_acc:+.3f})")

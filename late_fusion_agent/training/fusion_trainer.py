@@ -14,7 +14,7 @@ from token_first_transformer.models.price_transformer import PriceTransformer
 
 
 class FusionTrainer:
-    def __init__(self, model_a: PriceTransformer, model_b: IndicatorModel,
+    def __init__(self, model_a: PriceTransformer, model_b: IndicatorModel, meta_model: MetaModel,
                  train_loader: DataLoader, val_loader: DataLoader,
                  epochs_a=5, epochs_b=5, epochs_meta=10,
                  lr=3e-4, weight_decay=0.01, early_stop_patience=3,
@@ -22,6 +22,7 @@ class FusionTrainer:
         self.device = pick_device(device)
         self.model_a = model_a.to(self.device)
         self.model_b = model_b.to(self.device)
+        self.meta_model = meta_model.to(self.device)
         self.train_loader = train_loader
         self.val_loader = val_loader
         self.epochs_a = epochs_a
@@ -46,10 +47,9 @@ class FusionTrainer:
         la, lb, y = self._collect_logits()
 
         print("\n=== Training Meta-Model ===")
-        meta = MetaModel().to(self.device)
-        self._train_meta(meta, la, lb, y)
-        torch.save(meta.state_dict(), self.checkpoint_dir / "meta_model.pt")
-        return meta
+        self._train_meta(self.meta_model, la, lb, y)
+        torch.save(self.meta_model.state_dict(), self.checkpoint_dir / "meta_model.pt")
+        return self.meta_model
 
     def _train_base(self, model, epochs, name, forward_fn):
         opt = AdamW(model.parameters(), lr=self.lr, weight_decay=self.weight_decay)

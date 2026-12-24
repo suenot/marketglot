@@ -1,85 +1,59 @@
-"""Evaluate late-fusion pipeline on test set."""
+"""Evaluate the late-fusion pipeline on the test months.
+
+Usage: python scripts/evaluate.py [--checkpoint-dir checkpoints] [--config configs/default.yaml]
+"""
 from __future__ import annotations
+
+import argparse
 from pathlib import Path
 
+import numpy as np
 import torch
 from torch.utils.data import DataLoader
-from sklearn.metrics import classification_report, confusion_matrix
+
 from common.config import load_config
 from common.device import pick_device
-from late_fusion_agent.dataset.fusion_dataset import FusionDataset
-from late_fusion_agent.models.indicator_model import IndicatorModel
-from token_first_transformer.models.price_transformer import PriceTransformer
-from late_fusion_agent.models.meta_model import MetaModel
-from token_first_transformer.tokenizer.delta_tokenizer import DeltaTokenizer
-from token_first_transformer.tokenizer.bucket_tokenizer import BucketTokenizer
-from indicator_tokenizer.indicators.computer import IndicatorComputer
-from indicator_tokenizer.indicators.tokenizer import IndicatorTokenizer
+from common.evaluation import predict_classes, print_report
+from indicator_tokenizer.dataset import CandleIndicatorDataset, collate, load_tokenizers
+from late_fusion_agent.scripts.train import build_models
 
 
-def collate_fn(batch):
-    delta = torch.stack([torch.tensor(b[0]) for b in batch])
-    vol = torch.stack([torch.tensor(b[1]) for b in batch])
-    vb = torch.stack([torch.tensor(b[2]) for b in batch])
-    keys = list(batch[0][3].keys())
-    ind = [torch.stack([torch.tensor(b[3][k]) for b in batch]) for k in keys]
-    labels = torch.tensor([b[4] for b in batch])
-    return delta, vol, vb, ind, labels
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", default="configs/default.yaml")
+    parser.add_argument("--checkpoint-dir", default="checkpoints")
+    return parser.parse_args(argv)
 
 
-def main():
-    import argparse
-    p = argparse.ArgumentParser()
-    p.add_argument("--config", default="configs/default.yaml")
-    p.add_argument("--checkpoint-dir", default="checkpoints")
-    args = p.parse_args()
+def predict(cfg: dict, checkpoint_dir: str | Path) -> tuple[CandleIndicatorDataset, np.ndarray]:
+    """Return the test windows and the class the fused models predict for each."""
+    checkpoint_dir = Path(checkpoint_dir)
+    tokenizer = cfg["tokenizer"]
+    tokenizers = load_tokenizers(checkpoint_dir, tokenizer["delta"]["range_pct"],
+                                 tokenizer["delta"]["step_pct"], tokenizer["bucket"]["n_bins"])
+    test_ds = CandleIndicatorDataset.from_config(cfg, "test", tokenizers)
 
-    cfg = load_config(args.config)
+    device = pick_device(cfg["training"]["device"])
+    models = build_models(cfg)
+    for model, name in zip(models, ("model_a_best.pt", "model_b_best.pt", "meta_model.pt")):
+        model.load_state_dict(torch.load(checkpoint_dir / name, map_location="cpu", weights_only=True))
+        model.to(device).eval()
+    candle_model, indicator_model, meta_model = models
 
-    data_dir = Path(cfg["data"]["data_dir"])
-    klines = data_dir / cfg["data"]["symbol"] / "klines_1m"
-    s, e = cfg["data"]["test_months"]
-    test_files = sorted([f for f in klines.glob("*.parquet") if s <= f.stem <= e])
-    print(f"Test: {len(test_files)} files")
+    def logits_of(batch: tuple) -> torch.Tensor:
+        delta_ids, vol_ids, vb_ids, indicators, _ = batch
+        return meta_model(candle_model(delta_ids.to(device), vol_ids.to(device), vb_ids.to(device)),
+                          indicator_model([ids.to(device) for ids in indicators]))
 
-    sc, tc = cfg["sequence"], cfg["tokenizer"]
-    ckpt = Path(args.checkpoint_dir)
-    dt = DeltaTokenizer(range_pct=tc["delta"]["range_pct"], step_pct=tc["delta"]["step_pct"])
-    vt, bt = BucketTokenizer(tc["bucket"]["n_bins"]), BucketTokenizer(tc["bucket"]["n_bins"])
-    vt.load(ckpt / "volatility.npy")
-    bt.load(ckpt / "volume.npy")
-    it = IndicatorTokenizer()
-    it.load(ckpt / "indicators")
-    test_ds = FusionDataset(test_files, seq_len=sc["length"], target_horizon=sc["target_horizon"], target_threshold=sc["target_threshold"], range_pct=tc["delta"]["range_pct"], step_pct=tc["delta"]["step_pct"], n_bins=tc["bucket"]["n_bins"], tokenizers=(dt, vt, bt, it, IndicatorComputer()))
-    test_dl = DataLoader(test_ds, batch_size=64, shuffle=False, collate_fn=collate_fn, num_workers=0)
-    dev = pick_device(cfg["training"]["device"])
+    loader = DataLoader(test_ds, batch_size=cfg["training"]["batch_size"], collate_fn=collate)
+    return test_ds, predict_classes(logits_of, loader)
 
-    ma = cfg["model_a"]
-    model_a = PriceTransformer(delta_vocab_size=ma["delta_vocab_size"], bucket_vocab_size=ma["bucket_vocab_size"], delta_emb_dim=ma["delta_emb_dim"], bucket_emb_dim=ma["bucket_emb_dim"], hidden_dim=ma["hidden_dim"], num_layers=ma["num_layers"], num_heads=ma["num_heads"], ffn_dim=ma["ffn_dim"], dropout=0.0, num_classes=ma["num_classes"], seq_len=sc["length"])
-    model_a.load_state_dict(torch.load(ckpt / "model_a_best.pt", map_location="cpu", weights_only=True))
-    model_a.to(dev).eval()
 
-    mb = cfg["model_b"]
-    model_b = IndicatorModel(vocab_sizes=mb["vocab_sizes"], emb_dim=mb["emb_dim"], hidden_dim=mb["hidden_dim"], num_layers=mb["num_layers"], num_heads=mb["num_heads"], ffn_dim=mb["ffn_dim"], dropout=0.0, num_classes=mb["num_classes"], seq_len=sc["length"])
-    model_b.load_state_dict(torch.load(ckpt / "model_b_best.pt", map_location="cpu", weights_only=True))
-    model_b.to(dev).eval()
 
-    meta = MetaModel()
-    meta.load_state_dict(torch.load(ckpt / "meta_model.pt", map_location="cpu", weights_only=True))
-    meta.to(dev).eval()
-
-    preds, labels = [], []
-    with torch.no_grad():
-        for delta, vol, vb, ind, y in test_dl:
-            la = model_a(delta.to(dev), vol.to(dev), vb.to(dev))
-            lb = model_b([t.to(dev) for t in ind])
-            fused = meta(la, lb)
-            preds.extend(fused.argmax(-1).cpu().numpy())
-            labels.extend(y.numpy())
-
-    print("\n=== Late Fusion Results ===")
-    print(classification_report(labels, preds, target_names=["DOWN", "FLAT", "UP"]))
-    print(confusion_matrix(labels, preds))
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    test_ds, predictions = predict(load_config(args.config), args.checkpoint_dir)
+    print_report(test_ds.labels(), predictions)
 
 
 if __name__ == "__main__":

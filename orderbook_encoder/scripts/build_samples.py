@@ -1,7 +1,7 @@
 """Build sampled feature files from raw order book parquet days.
 
 For each day, replays the book and writes a compressed ``.npz`` with keys
-``ts, features, mid`` to ``{samples_dir}/{symbol}/{exchange}/{date}.npz``.
+``ts_us, features, mid`` to ``{samples_dir}/{symbol}/{exchange}/{date}.npz``.
 
 Usage:
     python scripts/build_samples.py --config configs/default.yaml \
@@ -37,12 +37,12 @@ def parse_dates(spec: str) -> list[str]:
     return [date.fromisoformat(spec).isoformat()]
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Build sampled feature npz files.")
     parser.add_argument("--config", default="configs/default.yaml")
     parser.add_argument("--dates", required=True, help="YYYY-MM-DD or START:END")
     parser.add_argument("--force", action="store_true", help="rebuild existing npz")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     with open(args.config) as fh:
         cfg = yaml.safe_load(fh)
@@ -66,18 +66,17 @@ def main() -> None:
             continue
 
         day_dir = raw_dir / symbol / exchange / day
+        if not any(day_dir.glob("*_delta.parquet.zst*")):
+            print(f"  {day}: no raw data in {day_dir}" + (", kept the old samples" if out_path.exists() else ""))
+            continue
         result = sample_day(day_dir, depth=depth, interval_sec=interval_sec)
         if result is None:
-            print(f"  {day}: no valid samples")
+            print(f"  {day}: no valid samples" + (", removed the old ones" if out_path.exists() else ""))
+            out_path.unlink(missing_ok=True)
             continue
 
-        np.savez_compressed(
-            out_path,
-            ts=result["ts"],
-            features=result["features"],
-            mid=result["mid"],
-        )
-        print(f"  {day}: {len(result['ts'])} samples -> {out_path}")
+        np.savez_compressed(out_path, **result)
+        print(f"  {day}: {len(result['ts_us'])} samples -> {out_path}")
 
 
 if __name__ == "__main__":
