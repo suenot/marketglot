@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "marketglot"
-version = "0.5.0"
+version = "0.6.0"
 description = "Research on market data as token streams: tokenizers, transformers, order book encoders and backtests"
 readme = "README.md"
 license = "MIT"
@@ -26,10 +26,12 @@ kronos = [
     "safetensors>=0.6",
     "tqdm>=4.67",
 ]
+baselines = ["lightgbm>=4.0"]
 dev = ["pytest>=8.0"]
 
 [tool.setuptools.packages.find]
 include = [
+    "baselines*",
     "common*",
     "indicator_tokenizer*",
     "kronos_baseline*",
@@ -42,6 +44,7 @@ include = [
 
 [tool.pytest.ini_options]
 testpaths = [
+    "baselines/tests",
     "common/tests",
     "indicator_tokenizer/tests",
     "kronos_baseline/tests",
