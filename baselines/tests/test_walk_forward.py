@@ -115,6 +115,39 @@ def test_the_pipeline_finds_a_planted_signal_and_nothing_in_noise(strength, foun
         assert paid == pytest.approx(8, abs=0.1)
 
 
+def test_the_last_day_of_the_test_counts_without_a_signal():
+    data = planted(0.0)
+    # signals of two days, and the last trade ends on the third
+    rows = np.arange(0, 2 * DAY, 60)
+    result = pd.DataFrame({"row": rows, "direction_ridge": 1.0})
+
+    money = money_report(data, result, ["ridge"], horizon=DAY, gates_bps=(0,))
+
+    assert money["ridge/0bps/free"]["daily"]["days"] == 3
+
+
+def test_the_report_cannot_replace_the_ledger(tmp_path):
+    ledger = tmp_path / "trials.jsonl"
+    ledger.write_text("")
+
+    run = subprocess.run([sys.executable, "-m", "baselines.walk_forward", "--ledger", str(ledger),
+                          "--out", str(tmp_path / ".." / tmp_path.name / "trials.jsonl")],
+                         capture_output=True, text=True, env=os.environ | {"MARKETGLOT_DATA": str(tmp_path / "none")})
+
+    assert run.returncode == 2
+    assert "--out" in run.stderr
+
+
+def test_a_broken_ledger_stops_the_run_before_the_work(tmp_path):
+    ledger = tmp_path / "trials.jsonl"
+    ledger.write_text('{"kind": "direc')
+
+    run = subprocess.run([sys.executable, "-m", "baselines.walk_forward", "--ledger", str(ledger)],
+                         capture_output=True, text=True, env=os.environ | {"MARKETGLOT_DATA": str(tmp_path / "none")})
+
+    assert "JSONDecodeError" in run.stderr
+
+
 def test_signals_around_candles_without_trades_are_left_out():
     data = planted(0.0)
     folds = make_folds(data["ts_us"].to_numpy(), "2024-03", "2024-03", horizon=60, train_days=40, step=20, months=1)

@@ -44,26 +44,40 @@ def probability_above(benchmark: float, *, sharpe: float, skew: float, kurtosis:
     return NORMAL.cdf((sharpe - benchmark) * math.sqrt(days - 1) / spread)
 
 
+def same_value(one: object, other: object) -> bool:
+    """Counts have to be equal, other numbers may differ by the rounding of another machine."""
+    if isinstance(one, float) and isinstance(other, float):
+        return math.isclose(one, other, rel_tol=1e-4, abs_tol=1e-12)
+    return one == other
+
+
+def is_known(trial: dict, known: list[dict]) -> bool:
+    result = trial["result"]
+    return any(row["kind"] == trial["kind"] and row["config"] == trial["config"]
+               and row["result"].keys() == result.keys()
+               and all(same_value(row["result"][name], result[name]) for name in result) for row in known)
+
+
 def read(ledger: Path) -> list[dict]:
-    return [json.loads(line) for line in ledger.read_text().splitlines()] if ledger.exists() else []
-
-
-def same_result(one: dict, other: dict) -> bool:
-    """Equal up to the rounding differences between machines."""
-    return one.keys() == other.keys() and all(
-        one[name] == other[name] if None in (one[name], other[name])
-        else math.isclose(one[name], other[name], rel_tol=1e-4) for name in one)
+    """Every trial once: two branches or two runs at the same time can leave the same line twice."""
+    trials = []
+    for line in ledger.read_text().splitlines() if ledger.exists() else []:
+        trial = json.loads(line)
+        if not is_known(trial, trials):
+            trials.append(trial)
+    return trials
 
 
 def record(ledger: Path, trials: list[dict]) -> None:
     """Append the trials that are not in the ledger yet. A changed result of a known configuration is a new trial."""
-    known = read(ledger)
+    known, lines = read(ledger), []
+    for trial in trials:
+        if not is_known(trial, known):
+            known.append(trial)
+            lines.append(json.dumps({"ts_us": time.time_ns() // 1000} | trial) + "\n")
     ledger.parent.mkdir(parents=True, exist_ok=True)
     with ledger.open("a") as file:
-        for trial in trials:
-            if not any(row["kind"] == trial["kind"] and row["config"] == trial["config"]
-                       and same_result(row["result"], trial["result"]) for row in known):
-                file.write(json.dumps({"ts_us": time.time_ns() // 1000} | trial) + "\n")
+        file.write("".join(lines))
 
 
 def best_trial(ledger: Path) -> dict:
