@@ -64,9 +64,13 @@ def read_url(url: str) -> bytes:
 
 def fetch_archive(url: str) -> tuple[bytes, str]:
     """An archive that matches its published SHA-256, and that checksum."""
-    payload, expected = read_url(url), read_url(f"{url}.CHECKSUM").decode().split()[0]
+    name, payload = url.rsplit("/", 1)[-1], read_url(url)
+    try:
+        expected = read_url(f"{url}.CHECKSUM").decode().split()[0]
+    except HTTPError as error:
+        raise ValueError(f"{name} has no published checksum") from error
     if hashlib.sha256(payload).hexdigest() != expected:
-        raise ValueError(f"checksum mismatch for {url.rsplit('/', 1)[-1]}")
+        raise ValueError(f"checksum mismatch for {name}")
     return payload, expected
 
 

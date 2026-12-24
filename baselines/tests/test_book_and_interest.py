@@ -46,6 +46,19 @@ def test_features_do_not_see_later_rows():
         assert not before.iloc[cut:].equals(after.iloc[cut:])
 
 
+def test_a_snapshot_at_the_close_is_not_checked_against_the_next_candle():
+    data, cut = candles(), 11_000
+    book = book_of(data)
+    book["ts_us"] -= 8 * SECOND  # seconds 0 and 30: the first one is the close of the minute before
+    book.loc[2 * cut, [name for name in book if "usd" in name]] *= 1.03
+    later = data.copy()
+    later.loc[cut:, "high"] *= 1.05  # the next candle reaches the price of that snapshot
+
+    before, after = build_book_features(book, data), build_book_features(book, later)
+
+    pd.testing.assert_frame_equal(before.iloc[:cut], after.iloc[:cut])
+
+
 def test_features_are_complete_after_one_week():
     data = candles()
 

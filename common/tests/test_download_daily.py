@@ -33,7 +33,7 @@ def metrics_day(day: str, times=("00:00:00", "00:05:00")) -> bytes:
     return zipped(METRICS_HEADER + "\n".join(rows) + "\n")
 
 
-def serve(monkeypatch, make_day, missing=(), digest=None, failures=0):
+def serve(monkeypatch, make_day, missing=(), digest=None, failures=0, without_checksum=()):
     """Serve one archive a day; the first ``failures`` requests break."""
     asked = []
 
@@ -42,7 +42,7 @@ def serve(monkeypatch, make_day, missing=(), digest=None, failures=0):
         if len(asked) <= failures:
             raise ConnectionResetError("broken")
         day = url.removesuffix(".CHECKSUM").removesuffix(".zip")[-10:]
-        if day in missing:
+        if day in missing or (day in without_checksum and url.endswith(".CHECKSUM")):
             raise HTTPError(url, 404, "Not Found", None, None)
         payload = make_day(day)
         if url.endswith(".CHECKSUM"):
@@ -111,6 +111,24 @@ def test_a_day_that_was_never_published_is_named_and_a_broken_connection_is_not_
 
     assert table.schema.metadata[b"missing_days"] == b"2024-02-03"
     assert table.num_rows == 56
+
+
+def test_a_published_day_without_its_checksum_is_an_error_not_a_missing_day(tmp_path, monkeypatch):
+    serve(monkeypatch, metrics_day, without_checksum={"2024-02-03"})
+
+    with pytest.raises(ValueError, match="BTCUSDT-metrics-2024-02-03.zip has no published checksum"):
+        dd.fetch_month("metrics", "BTCUSDT", "2024-02", tmp_path)
+    assert not list(tmp_path.rglob("*.*"))
+
+
+def test_a_month_is_not_saved_while_its_days_may_still_be_published(tmp_path, monkeypatch):
+    today = pd.Timestamp.now("UTC").strftime("%Y-%m-%d")
+    days = [str(day) for day in pd.period_range(f"{today[:7]}-01", periods=31, freq="D")]
+    serve(monkeypatch, metrics_day, missing={day for day in days if day >= today})
+
+    with pytest.raises(ValueError, match=f"{today} is not published yet"):
+        dd.fetch_month("metrics", "BTCUSDT", today[:7], tmp_path)
+    assert not list(tmp_path.rglob("*.*"))
 
 
 def test_a_row_outside_its_day_is_an_error(tmp_path, monkeypatch):

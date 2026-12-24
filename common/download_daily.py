@@ -29,6 +29,8 @@ from common.config import data_root
 from common.download_klines import BASE_URL, fetch_archive, month_range
 
 DAY_US = 86_400_000_000
+# A day that is missing for this long is a gap of the archive; a younger one may still be published.
+GAP_AFTER = pd.Timedelta(days=30)
 LEVELS = (1, 2, 3, 4, 5)  # percent from the price; the level 0.2 exists only since 2026
 METRICS = {
     "sum_open_interest": "open_interest",
@@ -96,6 +98,10 @@ def fetch_month(kind: str, symbol: str, month: str, out_dir: Path, workers: int 
     with ThreadPoolExecutor(workers) as pool:
         parts = list(pool.map(lambda day: fetch_day(kind, symbol, day), days))
     missing = [day for day, part in zip(days, parts) if part is None]
+    recent = (pd.Timestamp.now("UTC") - GAP_AFTER).strftime("%Y-%m-%d")
+    awaited = [day for day in missing if day > recent]
+    if awaited:
+        raise ValueError(f"{kind} of {month} is not complete: {awaited[0]} is not published yet")
     if len(missing) == len(days):
         raise ValueError(f"{kind} has no data for {month}")
     rows = pd.concat([part for part in parts if part is not None], ignore_index=True)

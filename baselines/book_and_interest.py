@@ -56,7 +56,8 @@ def live_snapshots(book: pd.DataFrame, candles: pd.DataFrame) -> pd.DataFrame:
     values = book.drop(columns="ts_us").to_numpy()
     repeats = np.r_[False, (values[1:] == values[:-1]).all(axis=1)]
     middle = (book["bid_usd_1"] / book["bid_quantity_1"] + book["ask_usd_1"] / book["ask_quantity_1"]).to_numpy() / 2
-    minute = np.searchsorted(candles["ts_us"], book["ts_us"], side="right") - 1
+    # a snapshot at the moment a candle closes belongs to that candle: the next one is still the future
+    minute = np.searchsorted(candles["ts_us"], book["ts_us"], side="left") - 1
     low, high = (candles[name].to_numpy(float)[minute] for name in ("low", "high"))
     at_market = (middle > low * (1 - MAX_DISTANCE)) & (middle < high * (1 + MAX_DISTANCE))
     return book[~repeats & (minute >= 0) & at_market]
