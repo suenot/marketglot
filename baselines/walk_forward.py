@@ -1,9 +1,11 @@
 """Is there a signal after costs? Cheap models on candles, purged walk-forward, no tuning.
 
     python -m baselines.walk_forward --out runs/baselines.json
+    python -m baselines.walk_forward --flow --out runs/order_flow.json
 
 Direction: return of the next hour, entered at the next open. Volatility: log realized
 volatility of the next hour. Every fold trains on the year before it, minus an embargo.
+With ``--flow`` a second LightGBM also sees the order flow, on the same signals.
 """
 from __future__ import annotations
 
@@ -20,6 +22,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from baselines.features import DAY, build_features, direction_target, volatility_target
+from baselines.order_flow import build_flow_features, load_flow
 from common.backtest import BacktestEngine
 from common.config import data_root
 
@@ -158,7 +161,13 @@ def money_report(candles: pd.DataFrame, result: pd.DataFrame, names: list[str], 
             for cost, (commission, slippage) in COSTS.items():
                 engine = BacktestEngine(commission, stop_loss=-1.0, take_profit=9.0, max_hold=horizon, slippage=slippage)
                 run = engine.run(closes, signals, opens=opens, signal_indices=rows - first)
-                report[f"{name}/{gate}bps/{cost}"] = {"pnl": run.total_pnl, "trades": run.trade_count, "sharpe": run.sharpe}
+                net = np.array([trade.pnl for trade in run.trades]) * 1e4
+                day = (np.array([trade.entry_idx for trade in run.trades], dtype=int) + first) // DAY
+                report[f"{name}/{gate}bps/{cost}"] = {
+                    "pnl": run.total_pnl, "trades": run.trade_count, "sharpe": run.sharpe,
+                    "net_bps": float(net.mean()) if len(net) else None,
+                    "net_bps_ci": day_bootstrap_ci(net, day) if len(net) else None,
+                }
     return report
 
 
@@ -180,27 +189,55 @@ def volatility_report(result: pd.DataFrame, names: list[str], *, reference: str 
     return report
 
 
+def flow_verdict(report: dict) -> dict:
+    """The rule of the roadmap for order flow, written down before the first run (issue #18)."""
+    money = report["money"]["lgbm_flow/18bps/commission+slippage"]
+    better = report["volatility"]["lgbm_flow"]["folds_better_than_lgbm"]
+    interval = money["net_bps_ci"]
+    return {
+        "trades": money["trades"], "net_bps": money["net_bps"], "net_bps_ci": interval,
+        "direction_passes": interval is not None and interval[0] > 0,
+        "periods_with_better_volatility": better,
+        "volatility_passes": better >= 7,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--symbol", default="BTCUSDT")
     parser.add_argument("--first", default="2024-03", help="first test month")
     parser.add_argument("--last", default="2026-02", help="last test month, before the holdout")
     parser.add_argument("--horizon", type=int, default=60, help="minutes")
+    parser.add_argument("--flow", action="store_true", help="add order flow from common.download_flow")
     parser.add_argument("--out", type=Path, help="write the report as JSON")
     args = parser.parse_args()
 
     candles = load_candles(data_root() / args.symbol / "klines_1m", args.last)
     folds = make_folds(candles["ts_us"].to_numpy(), args.first, args.last, horizon=args.horizon)
-    result = predict(candles, build_features(candles), folds, horizon=args.horizon,
+    features = build_features(candles)
+    result = predict(candles, features, folds, horizon=args.horizon,
                      direction=direction_models(), volatility=volatility_models())
+    boosted = ["lgbm"]
+    if args.flow:
+        flow = load_flow(data_root() / args.symbol / "flow_1m", candles)
+        both = features.join(build_flow_features(flow, candles))
+        model = {"lgbm_flow": gradient_boosting}
+        with_flow = predict(candles, both, folds, horizon=args.horizon, direction=model, volatility=model)
+        if not with_flow["row"].equals(result["row"]):
+            raise ValueError("the order flow lacks some of the signals")
+        result = result.join(with_flow.filter(like="lgbm_flow"))
+        boosted.append("lgbm_flow")
     report = {
         "signals": len(result), "folds": [fold.name for fold in folds],
         "mean_abs_return_bps": float(result["return"].abs().mean() * 1e4),
-        "direction": direction_report(result, ["lgbm", "ridge", "reversal"]),
-        "money": money_report(candles, result, ["lgbm", "ridge"], horizon=args.horizon)
+        "direction": direction_report(result, [*boosted, "ridge", "reversal"]),
+        "money": money_report(candles, result, [*boosted, "ridge"], horizon=args.horizon)
         | money_report(candles, result, ["reversal"], horizon=args.horizon, gates_bps=(0,)),
-        "volatility": volatility_report(result, ["last_hour", "har", "lgbm"]),
+        "volatility": volatility_report(result, ["last_hour", "har", *boosted]),
     }
+    if args.flow:
+        report["volatility"]["lgbm_flow"] |= volatility_report(result, ["lgbm_flow"], reference="lgbm")["lgbm_flow"]
+        report["order_flow"] = flow_verdict(report)
     text = json.dumps(report, indent=2)
     print(text)
     if args.out:

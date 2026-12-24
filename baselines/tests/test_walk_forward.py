@@ -10,8 +10,9 @@ from sklearn.linear_model import Ridge
 
 from baselines.features import build_features
 from baselines.tests.test_features import MINUTE, candles
+from baselines.tests.test_order_flow import flow_of
 from baselines.walk_forward import (
-    direction_report, day_bootstrap_ci, load_candles, make_folds, money_report, predict, volatility_report,
+    direction_report, day_bootstrap_ci, flow_verdict, load_candles, make_folds, money_report, predict, volatility_report,
 )
 
 DAY = 1440
@@ -107,28 +108,76 @@ def test_the_pipeline_finds_a_planted_signal_and_nothing_in_noise(strength, foun
         money = money_report(data, result, ["ridge"], horizon=60, gates_bps=(0,))
         assert money["ridge/0bps/free"]["pnl"] > money["ridge/0bps/commission"]["pnl"]
         assert money["ridge/0bps/free"]["pnl"] > 0
+        assert money["ridge/0bps/free"]["net_bps_ci"][0] > 0
+        # commission is paid twice, on entry and on exit
+        paid = money["ridge/0bps/free"]["net_bps"] - money["ridge/0bps/commission"]["net_bps"]
+        assert paid == pytest.approx(8, abs=0.1)
+
+
+def write_months(folder, data: pd.DataFrame) -> None:
+    for name, part in data.groupby(pd.to_datetime(data["ts_us"], unit="us").dt.strftime("%Y-%m")):
+        write_month(folder, name, part)
+
+
+def run_command(folder, *options: str) -> dict:
+    # A separate process: on macOS the OpenMP runtimes of torch and LightGBM can clash.
+    out = folder / "out" / "report.json"
+    subprocess.run(
+        [sys.executable, "-m", "baselines.walk_forward", "--first", "2024-03", "--last", "2024-05",
+         "--out", str(out), *options],
+        env={**os.environ, "MARKETGLOT_DATA": str(folder)}, check=True, capture_output=True,
+    )
+    return json.loads(out.read_text())
 
 
 def test_the_command_writes_a_full_report(tmp_path):
     pytest.importorskip("lightgbm")
-    data = planted(2e-4)
-    month = pd.to_datetime(data["ts_us"], unit="us").dt.strftime("%Y-%m")
-    for name, part in data.groupby(month):
-        write_month(tmp_path / "BTCUSDT" / "klines_1m", name, part)
+    write_months(tmp_path / "BTCUSDT" / "klines_1m", planted(2e-4))
 
-    # A separate process: on macOS the OpenMP runtimes of torch and LightGBM can clash.
-    subprocess.run(
-        [sys.executable, "-m", "baselines.walk_forward", "--first", "2024-03", "--last", "2024-05",
-         "--out", str(tmp_path / "out" / "report.json")],
-        env={**os.environ, "MARKETGLOT_DATA": str(tmp_path)}, check=True, capture_output=True,
-    )
-    report = json.loads((tmp_path / "out" / "report.json").read_text())
+    report = run_command(tmp_path)
 
     assert report["folds"] == ["2024-03"]
     assert set(report["direction"]) == {"lgbm", "ridge", "reversal"}
     assert set(report["volatility"]) == {"last_hour", "har", "lgbm"}
     assert report["money"]["lgbm/0bps/free"]["trades"] > 0
     assert report["direction"]["lgbm"]["gross_bps_ci"][0] > 0  # the planted signal
+
+
+def test_order_flow_is_compared_with_candles_on_the_same_signals(tmp_path):
+    pytest.importorskip("lightgbm")
+    # Large trades of an hour push the price of the next hour; the candles do not show who traded.
+    data, rng = planted(0.0), np.random.default_rng(5)
+    whales = np.sign(rng.standard_normal(len(data) // 60)).repeat(60)
+    push = np.exp(np.cumsum(np.r_[np.zeros(60), whales[:-60]] * 2e-4))
+    prices = ["open", "high", "low", "close"]
+    data[prices] = data[prices].mul(push, axis=0)
+    flow = flow_of(data)
+    flow["usd_buy_3"], flow["usd_sell_3"] = 1e6 * (1 + whales / 2), 1e6 * (1 - whales / 2)
+    write_months(tmp_path / "BTCUSDT" / "klines_1m", data)
+    write_months(tmp_path / "BTCUSDT" / "flow_1m", flow)
+
+    report = run_command(tmp_path, "--flow")
+
+    assert report["direction"]["lgbm_flow"]["ic"] > report["direction"]["lgbm"]["ic"] + 0.05
+    assert set(report["volatility"]) == {"last_hour", "har", "lgbm", "lgbm_flow"}
+    assert 0 <= report["order_flow"]["periods_with_better_volatility"] <= 1
+    assert report["order_flow"]["direction_passes"] is True
+    assert report["order_flow"]["net_bps_ci"] == report["money"]["lgbm_flow/18bps/commission+slippage"]["net_bps_ci"]
+
+
+@pytest.mark.parametrize("interval, periods, direction, volatility", [
+    ([0.1, 5.0], 6, True, False), ([-0.1, 5.0], 7, False, True), (None, 8, False, True),
+])
+def test_the_rule_for_order_flow_was_fixed_before_the_first_run(interval, periods, direction, volatility):
+    report = {
+        "folds": [str(i) for i in range(8)],
+        "money": {"lgbm_flow/18bps/commission+slippage": {"net_bps": None, "net_bps_ci": interval, "trades": 10}},
+        "volatility": {"lgbm_flow": {"folds_better_than_lgbm": periods}},
+    }
+
+    verdict = flow_verdict(report)
+
+    assert (verdict["direction_passes"], verdict["volatility_passes"]) == (direction, volatility)
 
 
 def test_a_perfect_volatility_forecast_scores_one_and_zero():
