@@ -2,8 +2,9 @@
 
 Is there anything to learn from one-minute data at all? Before a network is trained on a new
 target or new data, a cheap model has to show a signal there. This folder has that check:
-LightGBM and linear models on causal features, tested walk-forward. So far on two sets of data:
-candles (29 features), and candles plus order flow (58 more features from Binance trades).
+LightGBM and linear models on causal features, tested walk-forward. So far on three sets of data:
+candles (29 features), candles plus order flow (58 more features from Binance trades), and candles
+plus book depth and open interest (47 more).
 
 ```bash
 uv pip install -e ".[baselines]"          # from the repository root
@@ -12,6 +13,9 @@ python -m baselines.walk_forward --out runs/baselines.json          # candles, a
 
 python -m common.download_flow --start 2023-02 --end 2026-02        # reads about 20 GB of trades
 python -m baselines.walk_forward --flow --out runs/order_flow.json  # both, about 5 minutes
+
+python -m common.download_daily --start 2023-02 --end 2026-02       # book depth and open interest
+python -m baselines.walk_forward --book --out runs/book_and_interest.json
 ```
 
 On macOS LightGBM also needs `brew install libomp`.
@@ -31,6 +35,11 @@ On macOS LightGBM also needs `brew install libomp`.
   244 minutes of these three years, and in 192 of them the market did trade. A signal is dropped when
   a candle from the signal to the exit of its trade has no volume. Otherwise order flow would know the
   price before the candles do.
+- **Book depth and open interest.** A signal uses the last book snapshot at or before its close, at most
+  5 minutes old. Open interest is used 5 minutes after its stamp, because Binance shows it up to 91 seconds
+  late. Repeated snapshots and snapshots more than 1% away from the market count as missing. The book is
+  unknown for 5.5% of the signals, most of them in April and May 2025, when the archive repeats one snapshot
+  for a month. Those signals stay in the test with empty features.
 - **Holdout.** Months from 2026-03 on are refused by the script. They stay unseen until the rules
   of a strategy are frozen.
 
@@ -39,14 +48,15 @@ Treat the numbers as exploratory.
 
 ## Result, BTCUSDT futures, 210,045 signals
 
-**Direction: no edge after costs, with or without order flow.** The mean move over an hour is 33 bps.
+**Direction: no edge after costs on any data.** The mean move over an hour is 33 bps.
 A round trip costs 8 bps in commission and about 18 bps with slippage. The models earn less than 1 bp
-per signal before costs, and every interval in this table includes zero.
+per signal before costs. Only with book depth and open interest is the interval above zero.
 
 | Model | Rank IC | Hit rate | Gross, bps per signal | Strongest 10%, bps |
 |---|---|---|---|---|
 | LightGBM, candles | 0.020 | 50.8% | 0.48 [-0.11, 1.05] | 1.56 [-1.29, 4.16] |
 | LightGBM, candles and order flow | 0.019 | 50.6% | 0.44 [-0.14, 1.02] | 1.61 [-1.57, 4.48] |
+| LightGBM, candles, book and interest | 0.032 | 51.0% | 0.96 [0.35, 1.59] | 3.24 [0.08, 6.13] |
 | Ridge, candles | 0.016 | 50.9% | 0.21 [-0.44, 0.82] | 0.96 [-1.03, 3.03] |
 | Reversal of the last hour | 0.036 | 51.7% | 0.16 [-0.31, 0.62] | 0.37 [-1.81, 2.46] |
 
@@ -58,16 +68,20 @@ Net result per trade in bps, LightGBM:
 |---|---|---|---|---|---|
 | 0 bps | candles | 16,165 | 0.54 [-0.24, 1.31] | -7.46 | -17.45 [-18.23, -16.68] |
 | 0 bps | candles and order flow | 16,165 | 0.65 [-0.12, 1.43] | -7.35 | -17.34 [-18.11, -16.57] |
+| 0 bps | candles, book and interest | 16,165 | 1.26 [0.48, 2.02] | -6.74 | -16.73 [-17.51, -15.97] |
 | 8 bps | candles | 7,039 | 2.10 [0.44, 3.80] | -5.90 | -15.90 [-17.55, -14.20] |
 | 8 bps | candles and order flow | 7,389 | 1.92 [0.39, 3.43] | -6.08 | -16.08 [-17.60, -14.56] |
+| 8 bps | candles, book and interest | 9,517 | 2.17 [0.93, 3.41] | -5.83 | -15.82 [-17.06, -14.58] |
 | 18 bps | candles | 2,605 | 1.61 [-1.98, 4.92] | -6.39 | -16.38 [-19.97, -13.08] |
 | 18 bps | candles and order flow | 2,734 | 1.93 [-1.14, 5.24] | -6.07 | -16.06 [-19.13, -12.75] |
+| 18 bps | candles, book and interest | 3,433 | 3.44 [0.93, 5.80] | -4.56 | -14.56 [-17.06, -12.20] |
 
 Trades with a forecast above 8 bps do earn about 2 bps before costs. That is a quarter of the
-commission alone.
+commission alone. The best row, 3.4 bps, is still less than half of it.
 
 **Volatility: predictable, and order flow helps a little.** LightGBM on candles beats HAR in all eight periods.
-With order flow it beats itself on candles in all eight, but the error falls by only 1.8%.
+With order flow it beats itself on candles in all eight, but the error falls by only 1.8%. Book depth and
+open interest make it worse in all eight: the error grows by 4.4%.
 
 | Model | R² | MSE | Median QLIKE (lower is better) |
 |---|---|---|---|
@@ -75,6 +89,7 @@ With order flow it beats itself on candles in all eight, but the error falls by 
 | HAR | 0.707 | 0.1019 | 0.069 |
 | LightGBM, candles | 0.759 | 0.0837 | 0.056 |
 | LightGBM, candles and order flow | 0.764 | 0.0821 | 0.055 |
+| LightGBM, candles, book and interest | 0.749 | 0.0873 | 0.060 |
 
 A volatility forecast is not a trade by itself. It can size positions, set stops or decide when not
 to trade.
@@ -99,3 +114,30 @@ After the verdict, each group of features was added to the candles alone. This p
 
 So most of the gain is a finer measure of volatility, not knowledge of who trades. The footprint
 features, which project 9 is built on, miss the bar of 7 periods on their own.
+
+## Verdict on book depth and open interest
+
+Same rule, written in [issue #20](https://github.com/suenot/marketglot/issues/20) with the list of features
+before the run. The experiment was run once.
+
+| Question | Passes when | Result | Verdict |
+|---|---|---|---|
+| Direction | The 95% interval of the net result per trade is above zero: forecast above 18 bps, 18 bps of costs | -14.6 bps [-17.1, -12.2], 3,433 trades | **Fails** |
+| Volatility | Lower error than LightGBM on candles in at least 7 of 8 periods | 0 of 8 | **Fails** |
+
+After the verdict, the groups were tested apart. This part is exploratory.
+
+| Added to the candles | Features | Rank IC | Gross, bps per signal | Net per trade, bps | Volatility error | Better periods |
+|---|---|---|---|---|---|---|
+| Nothing | 0 | 0.020 | 0.48 [-0.11, 1.05] | -16.4 | | |
+| Book depth | 26 | 0.017 | 0.47 [-0.10, 1.08] | -15.7 | 3.2% higher | 0 of 8 |
+| Open interest and long/short ratios | 21 | 0.029 | 0.80 [0.15, 1.41] | -16.5 | 2.9% higher | 0 of 8 |
+| Both, and order flow | 105 | 0.033 | 1.17 [0.53, 1.80] | -16.2 | 1.6% higher | 2 of 8 |
+
+- **Direction.** There may be a weak signal, mostly from open interest and the long/short ratios: about 1 bp per
+  signal, while a round trip costs 18. It was not part of the rule, and several numbers were looked at, so it is a hint, not a result.
+- **Volatility.** The last hour, 15 minutes and 4 hours of volatility give 75% of what the model learns, and the
+  best new feature gives 1%. The new features mostly describe slow levels that differ from year to year, so the
+  likely reason for the higher error is that the model fits the training year with them. This was not tested.
+- **Limits.** This archive has the book only as volume within 1 to 5% of the price, twice a minute. It says nothing
+  about the best levels and fast changes of the book, which step 3 of the [roadmap](../projects.md#roadmap) is about.
