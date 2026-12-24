@@ -60,6 +60,9 @@ KRONOS_PATH=../Kronos python kronos_baseline/scripts/evaluate.py \
     --out kronos_baseline/artifacts/eval.json
 ```
 
+It reads the last 6 months of the test split shared by all projects (`--max-files`,
+`--end`). Later months are the holdout and are never read by default.
+
 Zero-shot result on our crypto 1m data (480 windows × 12 symbols, horizon 60,
 ±0.15%): only a marginal edge — directional ≈0.58, 3-class 0.415 vs 0.379
 baseline, MAE worse than persistence. Details & interpretation in
@@ -67,10 +70,10 @@ baseline, MAE worse than persistence. Details & interpretation in
 
 ## Tests
 
-Network-free unit tests cover the labeling logic and path resolution:
+Network-free unit tests cover the labeling logic, path resolution and which months the scripts read:
 
 ```bash
-pytest -q          # tests/test_classify.py
+pytest -q
 ```
 
 (The forecast itself needs the Kronos checkout + weights and is exercised via the

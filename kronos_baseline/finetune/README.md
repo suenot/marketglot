@@ -15,6 +15,7 @@ process).
 #    install the dependencies: uv pip install -e ".[kronos]"
 
 # 1) export our klines to Kronos CSV format (timestamps,open,high,low,close,volume,amount)
+#    only the training split is exported; --days counts back from its end, --start/--end change the months
 python kronos_baseline/finetune/prepare_csv.py --symbol BTCUSDT --days 20 \
     --out kronos_baseline/finetune/data/BTCUSDT_1m_20d.csv
 
