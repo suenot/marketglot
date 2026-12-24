@@ -101,6 +101,7 @@ The best of many tries looks good by luck alone. So every tested configuration i
 [`trials.jsonl`](trials.jsonl): data, number of features, model with its settings, forecast threshold,
 costs and result. `walk_forward` writes the lines itself, before it shows the report. Commit the file
 together with the experiment. A repeated run with the same result adds nothing, a changed result adds a line.
+The same line twice, for example after a merge of two branches, counts as one trial.
 
 The report ends with `best_trial`: the best direction configuration of the whole file, the Sharpe ratio
 that luck alone would give the best of that many, and the
