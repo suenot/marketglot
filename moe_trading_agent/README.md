@@ -33,7 +33,7 @@ Defaults (`configs/default.yaml`):
 - Router: `Linear` gate -> softmax -> top-k, with an **auxiliary load-balancing loss**
   (`aux = num_experts * sum(f_i * p_i)`) to keep expert usage balanced
 - `seq_len = 128` (+ a CLS token for classification), 3 output classes
-- ~10-15M parameters total, only top_k experts active per token
+- 18M parameters in total, only top_k experts active per token
 
 Total loss: `CrossEntropy(class-weighted) + 0.01 * aux_loss`. Training uses AdamW,
 cosine LR schedule, gradient clipping, inverse-frequency class weights, and early
@@ -43,7 +43,7 @@ stopping on weighted validation F1.
 
 Shares the same candle + indicator token scheme as `multimodal_encoder`:
 
-- **Candle tokens:** delta (close-to-close move), volume bucket, and body-ratio bucket
+- **Candle tokens:** delta (close-to-close move), high-low range bucket, and volume bucket
   embeddings, fused to a 128-d candle representation.
 - **Indicator tokens:** 6 tokenized indicators (RSI, MACD histogram, Bollinger %b, ATR,
   volume ratio, price-vs-SMA), fused to a 128-d indicator representation.
@@ -56,11 +56,10 @@ sibling projects (`token_first_transformer`, `indicator_tokenizer`).
 ```
 moe_trading_agent/
 ├── configs/      # default.yaml (model + training hyperparameters)
-├── dataset/      # MoEDataset: parquet loading, tokenization, 3-class labeling
 ├── models/       # expert, router, moe_layer, moe_model
 ├── training/     # Trainer (loss, class weights, early stopping, checkpoints)
-├── scripts/      # train.py, evaluate.py
-└── tests/        # 21 unit + integration tests
+├── scripts/      # train.py, evaluate.py, backtest.py
+└── tests/        # unit, integration and script tests
 ```
 
 ## Quickstart
@@ -72,9 +71,10 @@ below run from this folder.
 # run tests
 pytest -q
 
-# train (expects .parquet candle files in ./data; override with a 2nd arg)
-python scripts/train.py configs/default.yaml [data_dir]
-python scripts/evaluate.py   # after a checkpoint lands in ./checkpoints
+# one-minute candles are read from MARKETGLOT_DATA (default <repo>/data)
+python scripts/train.py    --config configs/default.yaml
+python scripts/evaluate.py --config configs/default.yaml --checkpoint checkpoints/best_model.pt
+python scripts/backtest.py --config configs/default.yaml --checkpoint checkpoints/best_model.pt
 ```
 
 Device is auto-selected (MPS > CUDA > CPU).
