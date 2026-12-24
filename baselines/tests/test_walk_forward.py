@@ -126,6 +126,18 @@ def test_the_last_day_of_the_test_counts_without_a_signal():
     assert money["ridge/0bps/free"]["daily"]["days"] == 3
 
 
+def test_only_the_tested_days_count_when_days_are_sampled():
+    data = planted(0.0)
+    rows = np.r_[np.arange(0, DAY, 60), np.arange(12 * DAY, 13 * DAY, 60)]
+    result = pd.DataFrame({"row": rows, "direction_ridge": 1.0})
+
+    money = money_report(data, result, ["ridge"], horizon=60, gates_bps=(0,), days=np.unique(rows // DAY))
+
+    # an hour in the market and the next trade from the next signal: 48 signals, every second one is taken
+    assert money["ridge/0bps/free"]["daily"]["days"] == 2
+    assert money["ridge/0bps/free"]["trades"] == 24
+
+
 def test_the_report_cannot_replace_the_ledger(tmp_path):
     ledger = tmp_path / "trials.jsonl"
     ledger.write_text("")

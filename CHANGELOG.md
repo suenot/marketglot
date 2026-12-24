@@ -4,6 +4,13 @@ All notable changes to the marketglot research projects are recorded here.
 
 ## Unreleased
 
+### Added
+
+- `python -m common.download_orderbook` turns the public Bybit archive of the order book into one row per second, back to
+  2023, for every n-th day (#24).
+- `python -m baselines.order_book` tests 26 features of the book with the same models, periods and costs as before. The
+  pass and reject rule was written in #24 before any run. There is no result yet.
+
 ## 0.9.0 - 2026-12-24
 
 Step 2 of the roadmap: every tested configuration is now on record, and the best one is corrected for the number of tries.

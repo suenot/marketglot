@@ -187,7 +187,7 @@ Set on 2026-12-24 by the [audit](docs/research/audit-2026-12.md), updated the sa
 |---|---|---|
 | 1 | **New data in `baselines`: done.** Same folds, direction and volatility. Signed volume from Binance `aggTrades`: direction fails (-16.1 bps per trade [-19.1, -12.8]), volatility passes (8 of 8 periods, 1.8% lower error). `bookDepth` and open interest: direction fails (-14.6 [-17.1, -12.2]), volatility fails (0 of 8, 4.4% higher error) | Direction: the 95% interval of the net result per trade is above zero at 18 bps per round trip. Volatility: better than LightGBM on candles in at least 7 of 8 periods |
 | 2 | **Trial ledger: done.** Every tested configuration is a line in [`baselines/trials.jsonl`](baselines/trials.jsonl), and the best one is reported with a [deflated Sharpe ratio](baselines/README.md#trial-ledger). So far 22 direction configurations, none of them earns money after costs | |
-| 3 | **Next: order book, cheap model first.** At least 60 days, features of the book and its recent changes, a label larger than the costs. 60 days are enough to reject the idea, not to confirm it: the best of 30 configurations would need a Sharpe ratio of 9.5 a year, with 365 days 3.7 | Same as direction in step 1, and a deflated Sharpe ratio of at least 0.95 over the whole ledger |
+| 3 | **In progress: order book, cheap model first** ([rule](https://github.com/suenot/marketglot/issues/24), not run yet). At least 60 days, features of the book and its recent changes, a label larger than the costs. 60 days are enough to reject the idea, not to confirm it: the best of 30 configurations would need a Sharpe ratio of 9.5 a year, with 365 days 3.7 | Same as direction in step 1, and a deflated Sharpe ratio of at least 0.95 over the whole ledger |
 | 4 | **Use of the volatility forecast.** Size positions or skip trades of a rule that already exists | Lower drawdown at the same net result, walk-forward |
 | 5 | **A network.** Same target, data and folds as the step that passed | Beats LightGBM after costs in at least 6 of 8 periods |
 | 6 | **Holdout.** Months from 2026-03 on, opened once with frozen rules | Net result above zero, then a forward run without real orders |
@@ -226,7 +226,7 @@ token_first_transformer ──────────────────�
 
 **Research:** diffusion language models & diffusion for markets — see [`docs/research/diffusion-llms.md`](docs/research/diffusion-llms.md); analysis of **Kronos** (candles-as-language foundation model) and what to adopt — see [`docs/research/kronos.md`](docs/research/kronos.md); [audit](docs/research/audit-2026-12.md) and [related work](docs/research/related-work.md), December 2026.
 
-**Data sources:** OHLCV klines (`python -m common.download_klines`), order flow by minute (`python -m common.download_flow`), book depth and open interest (`python -m common.download_daily`) from the public Binance archive; L2 order book via the prod warehouse API / anonymous S3 (collector live since 2026-06-01) or CryptoHFTData for deep history — see `docs/data_sources.md`.
+**Data sources:** OHLCV klines (`python -m common.download_klines`), order flow by minute (`python -m common.download_flow`), book depth and open interest (`python -m common.download_daily`) from the public Binance archive; order book by second (`python -m common.download_orderbook`) from the public Bybit archive; L2 order book via the prod warehouse API / anonymous S3 (collector live since 2026-06-01) or CryptoHFTData for deep history — see `docs/data_sources.md`.
 
 ---
 

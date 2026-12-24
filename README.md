@@ -142,6 +142,7 @@ Each project directory follows the same shape:
 | L2 order book | Prod warehouse API — `warehouse.marketmaker.cc` (anonymous S3) | Hourly snapshot + delta parquet; live collector since **2026-06-01**. Deep history via [CryptoHFTData](https://cryptohftdata.com). |
 | Order flow (1m) | Public Binance archive of trades, `python -m common.download_flow` | `<SYMBOL>/flow_1m/YYYY-MM.parquet`: buyers and sellers by trade size, volume by price, volatility inside the minute. Three years of BTCUSDT read about 20 GB and keep about 0.3 GB. |
 | Book depth, open interest | Public Binance archive, `python -m common.download_daily` | `<SYMBOL>/book_depth/` (volume within 1 to 5% of the price, twice a minute) and `<SYMBOL>/metrics/` (open interest and long/short ratios every 5 minutes). About 0.6 GB for three years of BTCUSDT; the gaps are listed in the docs. |
+| Order book (1s) | Public Bybit archive, `python -m common.download_orderbook` | `<SYMBOL>/book_1s/YYYY-MM-DD.parquet`: ten best levels, volume within 0.5 to 8 bps, order flow, added and removed orders. Goes back to 2023. A day is 0.1 to 0.9 GB to download and about 11 MB on disk. |
 | Trades | Warehouse `{SYMBOL}/trades/*.parquet` (S3 / server) | Schema `timestamp_ms, price, qty` — **no aggressor side**, sparse. For the aggressor side use the order flow above. |
 
 Raw data, downloaded datasets, checkpoints, and training artifacts are **not

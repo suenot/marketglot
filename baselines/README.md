@@ -16,7 +16,12 @@ python -m baselines.walk_forward --flow --out runs/order_flow.json  # both, abou
 
 python -m common.download_daily --start 2023-02 --end 2026-02       # book depth and open interest
 python -m baselines.walk_forward --book --out runs/book_and_interest.json
+
+python -m common.download_orderbook --start 2023-03-01 --end 2026-02-28 --every 12   # reads about 22 GB
+python -m baselines.order_book --out runs/order_book.json           # order book on 92 sampled days
 ```
+
+The order book has not been run yet. Its rule is already written in [issue #24](https://github.com/suenot/marketglot/issues/24).
 
 On macOS LightGBM also needs `brew install libomp`.
 

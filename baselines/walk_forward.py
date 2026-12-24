@@ -162,11 +162,16 @@ def direction_report(result: pd.DataFrame, names: list[str]) -> dict:
 
 
 def money_report(candles: pd.DataFrame, result: pd.DataFrame, names: list[str], *, horizon: int,
-                 gates_bps: tuple[int, ...] = (0, 8, 18)) -> dict:
-    """One position at a time, held for the horizon; a gate skips forecasts below that many bps."""
+                 gates_bps: tuple[int, ...] = (0, 8, 18), days: np.ndarray | None = None) -> dict:
+    """One position at a time, held for the horizon; a gate skips forecasts below that many bps.
+
+    The daily result counts every day from the first signal to the last exit, or only ``days``
+    (row number // 1440) when the test covers a sample of days.
+    """
     rows = result["row"].to_numpy()
     first, last = rows[0], rows[-1] + horizon + 2
-    first_day, last_day = rows[0] // DAY, (last - 1) // DAY
+    if days is None:
+        days = np.arange(rows[0] // DAY, (last - 1) // DAY + 1)
     closes, opens = (candles[name].to_numpy(float)[first:last] for name in ("close", "open"))
     report = {}
     for name in names:
@@ -182,7 +187,7 @@ def money_report(candles: pd.DataFrame, result: pd.DataFrame, names: list[str], 
                     "pnl": run.total_pnl, "trades": run.trade_count, "sharpe": run.sharpe,
                     "net_bps": float(net.mean()) if len(net) else None,
                     "net_bps_ci": day_bootstrap_ci(net, day) if len(net) else None,
-                    "daily": daily_statistics(net / 1e4, day - first_day, int(last_day - first_day + 1)),
+                    "daily": daily_statistics(net / 1e4, np.searchsorted(days, day), len(days)),
                 }
     return report
 
