@@ -4,6 +4,34 @@ All notable changes to the marketglot research projects are recorded here.
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-24
+
+Step 1 of the roadmap: does order flow add anything to one-minute candles? For direction no, for volatility a little.
+
+### Added
+
+- `python -m common.download_flow` turns the Binance archive of trades into one row per minute: buyers and sellers
+  by trade size, volume by price, volatility inside the minute, price impact. Checked against the published SHA-256
+  and against the volume of the candles.
+- `python -m baselines.walk_forward --flow` compares LightGBM on candles with LightGBM on candles and order flow,
+  on the same signals and with a pass rule written before the first run (#18).
+- Result: direction fails, -16.1 bps per trade after costs [-19.1, -12.8]. Volatility passes, with a lower error in
+  8 of 8 periods, but only by 1.8%. Most of that comes from volatility inside the minute, not from who trades.
+- The money report shows the net result per trade in bps with a 95% interval.
+
+### Changed
+
+- Roadmap: project 9 stays frozen, its footprint features miss the bar on their own. Two conditions are stated more
+  exactly after the result: project 1 comes back for direction only when direction passes, or for volatility when
+  step 4 passes; project 9 needs 7 of 8 periods.
+- The baselines README reports trades in bps per trade instead of compounded percent. The compounded result of the
+  "every signal" row before costs went from -21.6% to +90.7% when 94 of 210,144 signals were dropped, so it says little.
+
+### Fixed
+
+- The baselines used 192 candles in which the Binance archive repeats the last price although the market traded.
+  Signals whose trade touches a candle without volume are now left out. The conclusions stay the same.
+
 ## 0.6.1 - 2026-12-24
 
 ### Added

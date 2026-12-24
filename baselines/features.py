@@ -51,7 +51,7 @@ def traded_until_exit(candles: pd.DataFrame, horizon: int) -> np.ndarray:
     """True where every candle from the signal to the exit of its trade has trades.
 
     The Binance archive repeats the last price with zero volume for some minutes, also when the
-    market moved (75 minutes on 2024-10-28). A label there is wrong, and order flow would know
+    market moved (74 minutes on 2024-10-28). A label there is wrong, and order flow would know
     the price before the candles do.
     """
     empty = np.r_[0, np.cumsum(candles["volume"].to_numpy() == 0)]

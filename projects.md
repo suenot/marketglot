@@ -144,8 +144,9 @@ Encodes the **footprint** (volume-at-price per bar, split by aggressive BUY vs S
 
 ### `baselines` — cheap models, the bar for every network
 
-**Status:** Implemented and run on 2024-03 to 2026-02. LightGBM and linear models on 29 candle features, tested walk-forward.
-No direction edge after costs; next-hour volatility is predictable (R² 0.76 against 0.70 for HAR). See
+**Status:** Implemented and run on 2024-03 to 2026-02. LightGBM and linear models on 29 candle features, and LightGBM with
+58 more features of order flow from Binance trades, tested walk-forward. No direction edge after costs with either;
+next-hour volatility is predictable (R² 0.76 against 0.71 for HAR), and order flow lowers its error by 1.8%. See
 [`baselines/README.md`](baselines/README.md).
 
 ### `kronos_baseline` — external Kronos → 3-class signal
@@ -160,7 +161,7 @@ No direction edge after costs; next-hour volatility is predictable (R² 0.76 aga
 
 ## Roadmap
 
-Set on 2026-12-24 by the [audit](docs/research/audit-2026-12.md). Papers and tools behind it: [related work](docs/research/related-work.md).
+Set on 2026-12-24 by the [audit](docs/research/audit-2026-12.md), updated the same day with the result of order flow. Papers and tools behind it: [related work](docs/research/related-work.md).
 
 **Rule:** no network is trained until a cheap model shows a signal after costs on the same target and data.
 
@@ -169,21 +170,21 @@ Set on 2026-12-24 by the [audit](docs/research/audit-2026-12.md). Papers and too
 | Project | Decision | Comes back when |
 |---|---|---|
 | `baselines` | **Continue.** All new targets and data start here | |
-| 1 `token_first_transformer` | Freeze as the reference network | Step 1 or 3 passes. First change then: price step 0.01% instead of 0.05%, about 602 tokens, new checkpoint |
+| 1 `token_first_transformer` | Freeze as the reference network | Step 1 or 3 passes for direction, or step 4 passes for volatility. First change then: price step 0.01% instead of 0.05%, about 602 tokens, new checkpoint |
 | 2 `indicator_tokenizer` | Keep as a library | |
-| 3 `late_fusion_agent`, 5 `multimodal_encoder` | Freeze | A second data source passes step 1 or 3 on its own |
+| 3 `late_fusion_agent`, 5 `multimodal_encoder` | Freeze | A second data source passes step 1 or 3 on its own. Order flow passed for volatility only |
 | 4 `orderbook_encoder` | **Continue with cheap models**, collect more days | Its network: step 3 passes. Compare it with [TLOB](https://github.com/LeonardoBerti00/TLOB) |
 | 6 `moe_trading_agent` | Freeze | A volatility target needs more than LightGBM. Then a frozen base with small residual experts, and controls with lagged conditions |
 | 7 `diffusion_orderbook` | Replace with [DeepMarket](https://github.com/LeonardoBerti00/DeepMarket) if a simulator is needed | |
 | 8 `transformer_diffusion_fusion` | Freeze the design | Projects 1 and 4 both show a signal after costs |
-| 9 `footprint_encoder` | Freeze the network, test its features in step 1 | Footprint features improve LightGBM |
+| 9 `footprint_encoder` | Freeze the network. Its features were tested in step 1 and do not help enough: no gain in direction, 0.3% lower volatility error in 5 of 8 periods | Footprint features improve LightGBM in at least 7 of 8 periods |
 | `kronos_baseline` | Keep as a reference, no finetuning | |
 
 ### Steps
 
 | # | Step | Passes when |
 |---|---|---|
-| 1 | **Order flow in `baselines`.** Signed volume from Binance `aggTrades`, then `bookDepth` and open interest. Same folds, direction and volatility | Direction: the 95% interval of the net result per trade is above zero at 18 bps per round trip. Volatility: better than LightGBM on candles in at least 7 of 8 periods |
+| 1 | **Order flow in `baselines`.** Same folds, direction and volatility. Signed volume from Binance `aggTrades`: **done**, direction fails (-16.1 bps per trade [-19.1, -12.8]), volatility passes (8 of 8 periods, 1.8% lower error). Next: `bookDepth` and open interest | Direction: the 95% interval of the net result per trade is above zero at 18 bps per round trip. Volatility: better than LightGBM on candles in at least 7 of 8 periods |
 | 2 | **Trial ledger.** Every evaluated configuration is written to a file, and the best result is reported with a deflated Sharpe ratio | Before the first tuning run |
 | 3 | **Order book, cheap model first.** At least 60 days, features of the book and its recent changes, a label larger than the costs | Same as direction in step 1 |
 | 4 | **Use of the volatility forecast.** Size positions or skip trades of a rule that already exists | Lower drawdown at the same net result, walk-forward |
@@ -224,14 +225,14 @@ token_first_transformer ──────────────────�
 
 **Research:** diffusion language models & diffusion for markets — see [`docs/research/diffusion-llms.md`](docs/research/diffusion-llms.md); analysis of **Kronos** (candles-as-language foundation model) and what to adopt — see [`docs/research/kronos.md`](docs/research/kronos.md); [audit](docs/research/audit-2026-12.md) and [related work](docs/research/related-work.md), December 2026.
 
-**Data sources:** OHLCV klines from the public Binance archive (`python -m common.download_klines`); L2 order book via the prod warehouse API / anonymous S3 (collector live since 2026-06-01) or CryptoHFTData for deep history — see `docs/data_sources.md`.
+**Data sources:** OHLCV klines (`python -m common.download_klines`) and order flow by minute (`python -m common.download_flow`) from the public Binance archive; L2 order book via the prod warehouse API / anonymous S3 (collector live since 2026-06-01) or CryptoHFTData for deep history — see `docs/data_sources.md`.
 
 ---
 
 ## Shared Conventions
 
 - **Data path:** `MARKETGLOT_DATA`, default `data/` in the repository root; `data.data_dir` in a config overrides it
-- **Shared code:** `common/` (data paths, candle download, device choice, class weights, backtest)
+- **Shared code:** `common/` (data paths, download of candles and order flow, device choice, class weights, backtest)
 - **Install and tests:** one `pyproject.toml` and one `pytest` run in the root
 - **Device:** MPS, CUDA or CPU, chosen automatically; float32
 - **Framework:** PyTorch >= 2.1
