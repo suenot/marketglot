@@ -104,8 +104,8 @@ marketglot/
 ├── tasks/                     ← notebook generators & smoke-test scripts
 │
 ├── pyproject.toml             ← one install, one version, one test run for everything
-├── common/                    ← shared code: data paths, candle and trade download, device, backtest
-├── baselines/                 ← cheap models, walk-forward: is there a signal after costs?
+├── common/                    ← shared code: data paths, candle and trade download, device, backtest, trial ledger
+├── baselines/                 ← cheap models, walk-forward: is there a signal after costs? Every try is in trials.jsonl
 │
 ├── token_first_transformer/   ┐
 ├── indicator_tokenizer/       │

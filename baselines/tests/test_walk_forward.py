@@ -150,7 +150,7 @@ def run_command(folder, *options: str) -> dict:
     out = folder / "out" / "report.json"
     subprocess.run(
         [sys.executable, "-m", "baselines.walk_forward", "--first", "2024-03", "--last", "2024-05",
-         "--out", str(out), *options],
+         "--out", str(out), "--ledger", str(folder / "trials.jsonl"), *options],
         env={**os.environ, "MARKETGLOT_DATA": str(folder)}, check=True, capture_output=True,
     )
     return json.loads(out.read_text())
@@ -167,6 +167,26 @@ def test_the_command_writes_a_full_report(tmp_path):
     assert set(report["volatility"]) == {"last_hour", "har", "lgbm"}
     assert report["money"]["lgbm/0bps/free"]["trades"] > 0
     assert report["direction"]["lgbm"]["gross_bps_ci"][0] > 0  # the planted signal
+
+    ledger = tmp_path / "trials.jsonl"
+    written = ledger.read_text()
+    trials = [json.loads(line) for line in written.splitlines()]
+    # LightGBM and ridge with three thresholds each, the reversal without one
+    assert [trial["kind"] for trial in trials].count("direction") == 7
+    assert [trial["kind"] for trial in trials].count("volatility") == 3
+    boosted = next(trial for trial in trials if trial["config"].get("gate_bps") == 18)
+    money = report["money"]["lgbm/18bps/commission+slippage"]
+    assert "n_estimators=400" in boosted["config"].pop("model")
+    assert boosted["config"] == {
+        "symbol": "BTCUSDT", "first": "2024-03", "last": "2024-05", "horizon": 60, "data": ["candles"],
+        "features": 29, "gate_bps": 18, "commission": 4e-4, "slippage": 5e-4}
+    assert boosted["result"] == {"trades": money["trades"], "net_bps": money["net_bps"], **money["daily"]}
+    assert boosted["result"]["days"] == 70  # March to 9 May, where the candles end
+    assert report["best_trial"]["trials"] == 7
+    assert report["best_trial"]["deflated_sharpe"] > 0.95
+
+    assert run_command(tmp_path) == report
+    assert ledger.read_text() == written
 
 
 def test_order_flow_is_compared_with_candles_on_the_same_signals(tmp_path):
@@ -189,6 +209,9 @@ def test_order_flow_is_compared_with_candles_on_the_same_signals(tmp_path):
     assert 0 <= report["order_flow"]["periods_with_better_volatility"] <= 1
     assert report["order_flow"]["direction_passes"] is True
     assert report["order_flow"]["net_bps_ci"] == report["money"]["lgbm_flow/18bps/commission+slippage"]["net_bps_ci"]
+    assert report["best_trial"]["trials"] == 10
+    assert report["best_trial"]["config"]["data"] == ["candles", "order flow"]
+    assert report["best_trial"]["config"]["features"] == 87
 
 
 def test_the_book_is_compared_with_candles_on_the_same_signals_even_where_it_is_missing(tmp_path):
@@ -216,6 +239,8 @@ def test_the_book_is_compared_with_candles_on_the_same_signals_even_where_it_is_
     # the candles end on 9 May: 5 of 70 test days
     assert report["book_and_interest"]["signals_without_book"] == pytest.approx(5 / 70, abs=1e-3)
     assert report["book_and_interest"]["signals_without_interest"] == 0
+    assert report["best_trial"]["config"]["data"] == ["candles", "book depth", "open interest"]
+    assert report["best_trial"]["config"]["features"] == 76
     assert "order_flow" not in report
 
 

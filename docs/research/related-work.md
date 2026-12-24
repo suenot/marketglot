@@ -78,7 +78,7 @@ Stars, last push and license were read from GitHub on 2026-12-24.
 | Tool | License | Stars | Last push | Verdict |
 |---|---|---|---|---|
 | [LightGBM](https://github.com/lightgbm-org/LightGBM) | MIT | 19,116 | 2026-12-23 | **Take.** Already used in `baselines/` |
-| [purged-cross-validation](https://github.com/eslazarev/purged-cross-validation) | MIT | 71 | 2026-12-22 | **Take** for the deflated Sharpe ratio. Small project, so check its formulas first |
+| [purged-cross-validation](https://github.com/eslazarev/purged-cross-validation) | MIT | 71 | 2026-12-22 | Look. Its formula for the deflated Sharpe ratio is correct, but it is ten lines, so `common/trials.py` has its own, tested on the example of the paper |
 | [hftbacktest](https://github.com/nkaz001/hftbacktest) | MIT | 5,266 | 2025-12-23 | **Take** when project 4 needs fills with queue and latency |
 | [TLOB](https://github.com/LeonardoBerti00/TLOB) | MIT | 191 | 2026-02-24 | **Take** as the reference network for project 4 |
 | [DeepMarket](https://github.com/LeonardoBerti00/DeepMarket) | MIT | 125 | 2026-11-26 | **Take** instead of building project 7, if a simulator is needed |

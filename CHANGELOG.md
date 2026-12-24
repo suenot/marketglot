@@ -4,6 +4,24 @@ All notable changes to the marketglot research projects are recorded here.
 
 ## Unreleased
 
+## 0.9.0 - 2026-12-24
+
+Step 2 of the roadmap: every tested configuration is now on record, and the best one is corrected for the number of tries.
+
+### Added
+
+- `baselines/trials.jsonl`, the trial ledger: one line per tested configuration with its data, model settings, threshold,
+  costs and result. `python -m baselines.walk_forward` writes it before it shows the report, `--ledger` sets another file (#22).
+- The report names the best direction configuration of the whole ledger with its deflated Sharpe ratio (Bailey and López de
+  Prado, 2014), and `common/trials.py` does the same for any other experiment.
+- The ledger starts with the 33 configurations tested since 0.7.0, 22 of them for direction. All published numbers came out
+  the same. The best one has a Sharpe ratio of -1.22 a year after costs, where luck alone would give 1.37.
+
+### Changed
+
+- Roadmap: a search passes only when the deflated Sharpe ratio of its best configuration is at least 0.95, in addition to
+  the rule of its step. The order book is next. Its 60 days are enough to reject the idea, not to confirm it.
+
 ## 0.8.0 - 2026-12-24
 
 Step 1 of the roadmap is finished: book depth and open interest add nothing that can be traded, and they make the
