@@ -8,6 +8,9 @@ Direction: return of the next hour, entered at the next open. Volatility: log re
 volatility of the next hour. Every fold trains on the year before it, minus an embargo.
 With ``--flow`` a second LightGBM also sees the order flow, with ``--book`` the book depth and
 the open interest. All models are compared on the same signals.
+
+Every configuration is written to the trial ledger ``baselines/trials.jsonl`` before the report is
+shown, and the report names the best one of the whole ledger, corrected for the number of tries.
 """
 from __future__ import annotations
 
@@ -28,12 +31,15 @@ from baselines.features import DAY, build_features, direction_target, traded_unt
 from baselines.order_flow import build_flow_features, load_flow
 from common.backtest import BacktestEngine
 from common.config import data_root
+from common.trials import best_trial, daily_statistics, record
 
 # Months from here on are the untouched holdout: opened once, after the rules are frozen.
 HOLDOUT_START = "2026-03"
 MINUTE_US = 60_000_000
 HAR_FEATURES = ["volatility_60", "volatility_240", f"volatility_{DAY}", f"volatility_{7 * DAY}", "hour_sin", "hour_cos"]
 COSTS = {"free": (0.0, 0.0), "commission": (4e-4, 0.0), "commission+slippage": (4e-4, 5e-4)}
+FULL_COSTS = "commission+slippage"
+LEDGER = Path(__file__).with_name("trials.jsonl")
 Models = dict[str, Callable[[], object]]
 
 
@@ -160,6 +166,7 @@ def money_report(candles: pd.DataFrame, result: pd.DataFrame, names: list[str], 
     """One position at a time, held for the horizon; a gate skips forecasts below that many bps."""
     rows = result["row"].to_numpy()
     first, last = rows[0], rows[-1] + horizon + 2
+    first_day, last_day = rows[0] // DAY, rows[-1] // DAY
     closes, opens = (candles[name].to_numpy(float)[first:last] for name in ("close", "open"))
     report = {}
     for name in names:
@@ -175,6 +182,7 @@ def money_report(candles: pd.DataFrame, result: pd.DataFrame, names: list[str], 
                     "pnl": run.total_pnl, "trades": run.trade_count, "sharpe": run.sharpe,
                     "net_bps": float(net.mean()) if len(net) else None,
                     "net_bps_ci": day_bootstrap_ci(net, day) if len(net) else None,
+                    "daily": daily_statistics(net / 1e4, day - first_day, int(last_day - first_day + 1)),
                 }
     return report
 
@@ -199,7 +207,7 @@ def volatility_report(result: pd.DataFrame, names: list[str], *, reference: str 
 
 def verdict(report: dict, model: str) -> dict:
     """The rule of the roadmap for new data, written down before the first runs (issues #18 and #20)."""
-    money = report["money"][f"{model}/18bps/commission+slippage"]
+    money = report["money"][f"{model}/18bps/{FULL_COSTS}"]
     better = report["volatility"][model]["folds_better_than_lgbm"]
     interval = money["net_bps_ci"]
     return {
@@ -208,6 +216,28 @@ def verdict(report: dict, model: str) -> dict:
         "periods_with_better_volatility": better,
         "volatility_passes": better >= 7,
     }
+
+
+def describe(model: object, features: int, *extra_data: str) -> dict:
+    """What the ledger says about a model: its data and the settings that are not default."""
+    return {"data": ["candles", *extra_data], "features": features,
+            "model": model if isinstance(model, str) else " ".join(repr(model).split())}
+
+
+def trials_of(report: dict, models: dict[str, dict], setting: dict) -> list[dict]:
+    """Every configuration of a report for the ledger: directions at full costs, one per threshold, and volatility."""
+    trials = []
+    for key, money in report["money"].items():
+        name, gate, costs = key.split("/")
+        if costs == FULL_COSTS:
+            commission, slippage = COSTS[costs]
+            rule = {"gate_bps": int(gate.removesuffix("bps")), "commission": commission, "slippage": slippage}
+            trials.append({"kind": "direction", "config": setting | models[name] | rule,
+                           "result": {"trades": money["trades"], "net_bps": money["net_bps"], **money["daily"]}})
+    for name, scores in report["volatility"].items():
+        trials.append({"kind": "volatility", "config": setting | models[name],
+                       "result": {score: value for score, value in scores.items() if not score.endswith("_ci")}})
+    return trials
 
 
 def main() -> None:
@@ -220,6 +250,7 @@ def main() -> None:
     parser.add_argument("--book", action="store_true",
                         help="add book depth and open interest from common.download_daily")
     parser.add_argument("--out", type=Path, help="write the report as JSON")
+    parser.add_argument("--ledger", type=Path, default=LEDGER, help="trial ledger to append to (default: %(default)s)")
     args = parser.parse_args()
 
     data = data_root() / args.symbol
@@ -229,8 +260,15 @@ def main() -> None:
     result = predict(candles, features, folds, horizon=args.horizon,
                      direction=direction_models(), volatility=volatility_models())
     boosted = ["lgbm"]
+    models = {
+        "lgbm": describe(gradient_boosting(), features.shape[1]),
+        "ridge": describe(direction_models()["ridge"](), features.shape[1]),
+        "reversal": describe("reversal of the last hour", 1),
+        "last_hour": describe("volatility of the last hour", 1),
+        "har": describe("HAR", len(HAR_FEATURES)),
+    }
 
-    def add_model(name: str, extra: pd.DataFrame, optional: Collection[str] = ()) -> None:
+    def add_model(name: str, extra: pd.DataFrame, *data: str, optional: Collection[str] = ()) -> None:
         nonlocal result
         model = {name: gradient_boosting}
         added = predict(candles, features.join(extra), folds, horizon=args.horizon,
@@ -239,13 +277,14 @@ def main() -> None:
             raise ValueError(f"the data of {name} lacks some of the signals")
         result = result.join(added.filter(like=name))
         boosted.append(name)
+        models[name] = describe(gradient_boosting(), features.shape[1] + extra.shape[1], *data)
 
     if args.flow:
-        add_model("lgbm_flow", build_flow_features(load_flow(data / "flow_1m", candles), candles))
+        add_model("lgbm_flow", build_flow_features(load_flow(data / "flow_1m", candles), candles), "order flow")
     if args.book:
         book = build_book_features(load_rows(data / "book_depth", candles), candles)
         interest = build_interest_features(load_rows(data / "metrics", candles), candles)
-        add_model("lgbm_book", book.join(interest), optional=[*book, *interest])
+        add_model("lgbm_book", book.join(interest), "book depth", "open interest", optional=[*book, *interest])
     report = {
         "signals": len(result), "folds": [fold.name for fold in folds],
         "mean_abs_return_bps": float(result["return"].abs().mean() * 1e4),
@@ -264,6 +303,9 @@ def main() -> None:
             "signals_without_book": float(book["book_balance_1_1"].isna().to_numpy()[rows].mean()),
             "signals_without_interest": float(interest["interest_change_5"].isna().to_numpy()[rows].mean()),
         }
+    setting = {"symbol": args.symbol, "first": args.first, "last": args.last, "horizon": args.horizon}
+    record(args.ledger, trials_of(report, models, setting))
+    report["best_trial"] = best_trial(args.ledger)
     text = json.dumps(report, indent=2)
     print(text)
     if args.out:

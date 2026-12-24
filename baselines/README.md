@@ -40,6 +40,7 @@ On macOS LightGBM also needs `brew install libomp`.
   late. Repeated snapshots and snapshots more than 1% away from the market count as missing. The book is
   unknown for 5.5% of the signals, most of them in April and May 2025, when the archive repeats one snapshot
   for a month. Those signals stay in the test with empty features.
+- **Trials.** Every tested configuration is recorded, see [Trial ledger](#trial-ledger).
 - **Holdout.** Months from 2026-03 on are refused by the script. They stay unseen until the rules
   of a strategy are frozen.
 
@@ -93,6 +94,54 @@ open interest make it worse in all eight: the error grows by 4.4%.
 
 A volatility forecast is not a trade by itself. It can size positions, set stops or decide when not
 to trade.
+
+## Trial ledger
+
+The best of many tries looks good by luck alone. So every tested configuration is a line in
+[`trials.jsonl`](trials.jsonl): data, number of features, model with its settings, forecast threshold,
+costs and result. `walk_forward` writes the lines itself, before it shows the report. Commit the file
+together with the experiment. A repeated run with the same result adds nothing, a changed result adds a line.
+
+The report ends with `best_trial`: the best direction configuration of the whole file, the Sharpe ratio
+that luck alone would give the best of that many, and the
+[deflated Sharpe ratio](https://www.davidhbailey.com/dhbpapers/deflated-sharpe.pdf), the probability that the
+true one is above luck.
+
+| Direction configurations | Best one | Its Sharpe ratio a year, after costs | Luck alone would give | Deflated Sharpe ratio |
+|---|---|---|---|---|
+| 22 | Ridge on candles, forecast above 8 bps, 45 trades | -1.22 | 1.37 | 0.00 |
+
+All 21 configurations that traded lost money, so here is nothing to correct yet. The file is for the next searches.
+
+**Rule for every search from now on** ([issue #22](https://github.com/suenot/marketglot/issues/22)): the best
+configuration passes only when its deflated Sharpe ratio is at least 0.95, in addition to the rule of its own step.
+
+How it is counted:
+
+- The Sharpe ratio is that of the net return per day at 18 bps per round trip. Days without a trade count as zero.
+- Every direction line is a trial, also one that never traded. Similar configurations count in full, which is strict.
+- Luck is the expected best of that many configurations without skill, whose Sharpe ratios have a variance of
+  `1 / (days - 1)`. The variance between the trials is the usual choice, but here it mostly shows how much each
+  one pays in costs. In a simulation with such costs it rejected a true Sharpe ratio of 5 every time. The variance of
+  luck found it in at least 99% of cases and passed a useless configuration in less than 1%.
+- Volatility configurations are recorded, but not corrected: their rule counts periods.
+
+What a direction configuration needs to pass, as a Sharpe ratio a year after costs (normal returns):
+
+| Days in the test | 30 configurations | 100 configurations |
+|---|---|---|
+| 60 | 9.5 | 10.7 |
+| 180 | 5.4 | 6.0 |
+| 365 | 3.7 | 4.2 |
+| 730 | 2.7 | 3.0 |
+
+More days help much more than fewer tries.
+
+Limits:
+
+- The correction does not find look-ahead. A leak passes it easily, so the checks for leaks stay.
+- The file starts with the experiments of 0.7.0. The first baselines of 0.6.0 are left out, because they also traded on
+  candles without trades. The networks of projects 1, 3, 5 and 6 and Kronos are not in it either: their results per day were not kept.
 
 ## Verdict on order flow
 

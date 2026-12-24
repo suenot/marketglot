@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "marketglot"
-version = "0.8.0"
+version = "0.9.0"
 description = "Research on market data as token streams: tokenizers, transformers, order book encoders and backtests"
 readme = "README.md"
 license = "MIT"
