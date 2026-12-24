@@ -10,7 +10,7 @@ from torch.utils.data import default_collate
 from indicator_tokenizer.indicators.computer import INDICATORS, IndicatorComputer
 from indicator_tokenizer.indicators.tokenizer import IndicatorTokenizer
 from token_first_transformer.dataset import klines_dataset
-from token_first_transformer.dataset.klines_dataset import KlinesDataset, make_split
+from token_first_transformer.dataset.klines_dataset import KlinesDataset
 from token_first_transformer.tokenizer.bucket_tokenizer import BucketTokenizer
 from token_first_transformer.tokenizer.delta_tokenizer import DeltaTokenizer
 
@@ -50,20 +50,6 @@ class CandleIndicatorDataset(KlinesDataset):
             self.ind_tok = IndicatorTokenizer()
             self.ind_tok.fit(indicators)
         self.indicator_ids = self.ind_tok.encode(indicators)
-
-    @classmethod
-    def from_config(cls, cfg: dict, split: str, tokenizers: Tokenizers | None = None) -> CandleIndicatorDataset:
-        """Build the ``train``, ``val`` or ``test`` split of a project config."""
-        data, sequence, tokenizer = cfg["data"], cfg["sequence"], cfg["tokenizer"]
-        start, end = data[f"{split}_months"]
-        files = make_split(Path(data["data_dir"]), start, end, symbol=data["symbol"])
-        if not files:
-            raise ValueError(f"No {data['symbol']} candles for the {split} split ({start}..{end}) "
-                             f"in {data['data_dir']}")
-        return cls(files, seq_len=sequence["length"], target_horizon=sequence["target_horizon"],
-                   target_threshold=sequence["target_threshold"], range_pct=tokenizer["delta"]["range_pct"],
-                   step_pct=tokenizer["delta"]["step_pct"], n_bins=tokenizer["bucket"]["n_bins"],
-                   tokenizers=tokenizers)
 
     @property
     def tokenizers(self) -> Tokenizers:

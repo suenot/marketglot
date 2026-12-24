@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Self
 
 import numpy as np
 import pyarrow.parquet as pq
@@ -80,6 +81,7 @@ class KlinesDataset:
         n_bins: int = 8,
         tokenizers: tuple[DeltaTokenizer, BucketTokenizer, BucketTokenizer] | None = None,
     ) -> None:
+        self.file_paths = file_paths
         self.seq_len = seq_len
         self.target_horizon = target_horizon
         self.target_threshold = target_threshold
@@ -88,6 +90,25 @@ class KlinesDataset:
             file_paths, range_pct, step_pct, n_bins
         )
         self._load_data(file_paths)
+
+    @classmethod
+    def from_config(cls, cfg: dict, split: str, tokenizers: tuple | None = None) -> Self:
+        """Build the ``train``, ``val`` or ``test`` split of a project config."""
+        data, sequence, tokenizer = cfg["data"], cfg["sequence"], cfg["tokenizer"]
+        start, end = data[f"{split}_months"]
+        files = make_split(Path(data["data_dir"]), start, end, symbol=data["symbol"])
+        if not files:
+            raise ValueError(f"No {data['symbol']} candles for the {split} split ({start}..{end}) "
+                             f"in {data['data_dir']}")
+        return cls(files, seq_len=sequence["length"], target_horizon=sequence["target_horizon"],
+                   target_threshold=sequence["target_threshold"], range_pct=tokenizer["delta"]["range_pct"],
+                   step_pct=tokenizer["delta"]["step_pct"], n_bins=tokenizer["bucket"]["n_bins"],
+                   tokenizers=tokenizers)
+
+    @property
+    def tokenizers(self) -> tuple:
+        """The fitted tokenizers, in the form the constructor and ``save_tokenizers`` take."""
+        return self.delta_tok, self.vol_tok, self.vb_tok
 
     def _load_data(self, file_paths: list[Path]) -> None:
         frames = [_load_month(p) for p in file_paths]

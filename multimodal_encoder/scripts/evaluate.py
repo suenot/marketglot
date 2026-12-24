@@ -1,77 +1,57 @@
-"""Evaluate multimodal encoder on test set."""
+"""Evaluate the multimodal encoder on the test months.
+
+Usage: python scripts/evaluate.py [--checkpoint checkpoints/best.pt] [--config configs/default.yaml]
+"""
 from __future__ import annotations
+
+import argparse
 from pathlib import Path
 
+import numpy as np
 import torch
 from torch.utils.data import DataLoader
-from sklearn.metrics import classification_report, confusion_matrix
+
 from common.config import load_config
 from common.device import pick_device
-from multimodal_encoder.dataset.multimodal_dataset import MultimodalDataset
-from multimodal_encoder.models.multimodal_model import MultimodalEncoder
-from token_first_transformer.tokenizer.delta_tokenizer import DeltaTokenizer
-from token_first_transformer.tokenizer.bucket_tokenizer import BucketTokenizer
-from indicator_tokenizer.indicators.computer import IndicatorComputer
-from indicator_tokenizer.indicators.tokenizer import IndicatorTokenizer
+from common.evaluation import predict_classes, print_report
+from indicator_tokenizer.dataset import CandleIndicatorDataset, collate, load_tokenizers
+from multimodal_encoder.scripts.train import build_model
 
 
-def collate(batch):
-    delta = torch.stack([torch.tensor(b[0]) for b in batch])
-    vol = torch.stack([torch.tensor(b[1]) for b in batch])
-    vb = torch.stack([torch.tensor(b[2]) for b in batch])
-    keys = list(batch[0][3].keys())
-    ind = [torch.stack([torch.tensor(b[3][k]) for b in batch]) for k in keys]
-    y = torch.tensor([b[4] for b in batch])
-    return delta, vol, vb, ind, y
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", default="configs/default.yaml")
+    parser.add_argument("--checkpoint", default="checkpoints/best.pt")
+    return parser.parse_args(argv)
 
 
-def main():
-    import argparse
-    p = argparse.ArgumentParser()
-    p.add_argument("--config", default="configs/default.yaml")
-    p.add_argument("--checkpoint", default="checkpoints/best.pt")
-    args = p.parse_args()
-    cfg = load_config(args.config)
+def predict(cfg: dict, checkpoint: str | Path) -> tuple[CandleIndicatorDataset, np.ndarray]:
+    """Return the test windows and the class the checkpoint predicts for each."""
+    tokenizer = cfg["tokenizer"]
+    tokenizers = load_tokenizers(Path(checkpoint).parent, tokenizer["delta"]["range_pct"],
+                                 tokenizer["delta"]["step_pct"], tokenizer["bucket"]["n_bins"])
+    test_ds = CandleIndicatorDataset.from_config(cfg, "test", tokenizers)
 
-    kd = Path(cfg["data"]["data_dir"]) / cfg["data"]["symbol"] / "klines_1m"
-    s,e = cfg["data"]["test_months"]
-    te_f = sorted([f for f in kd.glob("*.parquet") if s <= f.stem <= e])
-    print(f"Test: {len(te_f)}")
+    device = pick_device(cfg["training"]["device"])
+    model = build_model(cfg)
+    model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True)["model"])
+    model.to(device).eval()
 
-    sc, tc = cfg["sequence"], cfg["tokenizer"]
-    mk = dict(seq_len=sc["length"], target_horizon=sc["target_horizon"], target_threshold=sc["target_threshold"],
-              range_pct=tc["delta"]["range_pct"], step_pct=tc["delta"]["step_pct"], n_bins=tc["bucket"]["n_bins"])
-    checkpoint_dir = Path(args.checkpoint).parent
-    dt = DeltaTokenizer(range_pct=tc["delta"]["range_pct"], step_pct=tc["delta"]["step_pct"])
-    vt, bt = BucketTokenizer(tc["bucket"]["n_bins"]), BucketTokenizer(tc["bucket"]["n_bins"])
-    vt.load(checkpoint_dir / "volatility.npy")
-    bt.load(checkpoint_dir / "volume.npy")
-    it = IndicatorTokenizer()
-    it.load(checkpoint_dir / "indicators")
-    te_dl = DataLoader(MultimodalDataset(te_f, **mk, tokenizers=(dt, vt, bt, it, IndicatorComputer())), batch_size=64, shuffle=False, collate_fn=collate, num_workers=0)
+    def logits_of(batch: tuple) -> torch.Tensor:
+        delta_ids, vol_ids, vb_ids, indicators, _ = batch
+        return model(delta_ids.to(device), vol_ids.to(device), vb_ids.to(device),
+                     [ids.to(device) for ids in indicators])
 
-    mc, mi, mf = cfg["model"]["candle"], cfg["model"]["indicator"], cfg["model"]["fusion"]
-    model = MultimodalEncoder(
-        delta_vocab_size=mc["delta_vocab_size"], bucket_vocab_size=mc["bucket_vocab_size"],
-        delta_emb_dim=mc["delta_emb_dim"], bucket_emb_dim=mc["bucket_emb_dim"], candle_proj_dim=mc["proj_dim"],
-        ind_vocab_sizes=mi["vocab_sizes"], ind_emb_dim=mi["emb_dim"], ind_proj_dim=mi["proj_dim"],
-        hidden_dim=mf["hidden_dim"], num_layers=mf["num_layers"], num_heads=mf["num_heads"],
-        ffn_dim=mf["ffn_dim"], dropout=0.0, num_classes=mf["num_classes"], seq_len=sc["length"])
+    loader = DataLoader(test_ds, batch_size=cfg["training"]["batch_size"], collate_fn=collate)
+    return test_ds, predict_classes(logits_of, loader)
 
-    ckpt = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
-    model.load_state_dict(ckpt["model"])
-    dev = pick_device(cfg["training"]["device"])
-    model.to(dev).eval()
 
-    preds, labels = [], []
-    with torch.no_grad():
-        for delta, vol, vb, ind, y in te_dl:
-            logits = model(delta.to(dev), vol.to(dev), vb.to(dev), [t.to(dev) for t in ind])
-            preds.extend(logits.argmax(-1).cpu().numpy())
-            labels.extend(y.numpy())
 
-    print("\n=== Multimodal Encoder Results ===")
-    print(classification_report(labels, preds, target_names=["DOWN", "FLAT", "UP"]))
-    print(confusion_matrix(labels, preds))
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    test_ds, predictions = predict(load_config(args.config), args.checkpoint)
+    print_report(test_ds.labels(), predictions)
 
-if __name__ == "__main__": main()
+
+if __name__ == "__main__":
+    main()

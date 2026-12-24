@@ -1,6 +1,10 @@
+from types import SimpleNamespace
+
 import numpy as np
+import pyarrow.parquet as pq
 import pytest
-from common.backtest import BacktestEngine, BacktestResult
+from common.backtest import BacktestEngine, BacktestResult, backtest_dataset, print_result
+from common.tests.candles import make_candles, write_months
 
 
 def test_long_win():
@@ -114,3 +118,50 @@ def test_sparse_signal_indices_keep_bar_alignment():
     closes = np.array([100, 100, 100, 100, 100, 110], dtype=float)
     result = engine.run(closes, np.array([2]), signal_indices=np.array([4]))
     assert result.trades[0].entry_idx == 5
+
+
+RULES = {"commission": 0.0004, "stop_loss": -0.005, "take_profit": 0.01, "max_hold": 5}
+
+
+def windows_of(files, bars, seq_len=8, horizon=4):
+    return SimpleNamespace(file_paths=files, seq_len=seq_len,
+                           sample_starts=np.arange(bars - seq_len - horizon + 1))
+
+
+def test_dataset_backtest_acts_on_the_last_bar_of_each_window(tmp_path):
+    files = write_months(tmp_path, ["2025-01", "2025-02"], n=50)
+    dataset = windows_of(files, bars=100)
+    predictions = np.ones(len(dataset.sample_starts), dtype=int)
+    predictions[45] = 2  # the window of bars 45..52, across the month border
+    result = backtest_dataset(dataset, predictions, RULES)
+
+    months = [pq.read_table(path) for path in files]
+    opens = np.concatenate([month["open"].to_numpy() for month in months])
+    [trade] = result.trades
+    assert trade.direction == 1
+    assert trade.entry_idx == 53
+    assert trade.entry_price == pytest.approx(opens[53])
+
+
+def test_dataset_backtest_applies_slippage_from_the_config(tmp_path):
+    dataset = windows_of(write_months(tmp_path, ["2025-01"], n=100), bars=100)
+    predictions = np.full(len(dataset.sample_starts), 2)
+    free = backtest_dataset(dataset, predictions, RULES)
+    costly = backtest_dataset(dataset, predictions, {**RULES, "slippage": 0.0005})
+    assert costly.total_pnl < free.total_pnl
+
+
+def test_dataset_backtest_rejects_candles_with_gaps(tmp_path):
+    path = tmp_path / "2025-01.parquet"
+    pq.write_table(make_candles(100, gap_after=50), path)
+    dataset = windows_of([path], bars=100)
+    with pytest.raises(ValueError, match="time gaps"):
+        backtest_dataset(dataset, np.ones(len(dataset.sample_starts)), RULES)
+
+
+def test_print_result_lists_the_metrics(tmp_path, capsys):
+    dataset = windows_of(write_months(tmp_path, ["2025-01"], n=100), bars=100)
+    print_result(backtest_dataset(dataset, np.full(len(dataset.sample_starts), 2), RULES))
+    out = capsys.readouterr().out
+    for name in ("Total PnL", "Sharpe", "Max Drawdown", "Win Rate", "Trade Count", "Profit Factor", "Avg Duration"):
+        assert name in out

@@ -1,113 +1,51 @@
-#!/usr/bin/env python3
-"""Train the MoE trading model."""
+"""Train the MoE trading model.
+
+Usage: python scripts/train.py [--config configs/default.yaml]
+"""
 from __future__ import annotations
 
-import os
-import sys
+import argparse
+from pathlib import Path
 
-import torch
-import yaml
-from torch.utils.data import DataLoader, Subset
+from torch.utils.data import DataLoader
 
-from moe_trading_agent.dataset.moe_dataset import MoEDataset
+from common.config import load_config
+from common.training import compute_class_weights
+from indicator_tokenizer.dataset import CandleIndicatorDataset, save_tokenizers
 from moe_trading_agent.models.moe_model import MoETradingModel
 from moe_trading_agent.training.trainer import Trainer
 
 
-def load_config(config_path: str) -> dict:
-    """Load YAML configuration."""
-    with open(config_path) as f:
-        return yaml.safe_load(f)
+def build_model(cfg: dict) -> MoETradingModel:
+    return MoETradingModel(**cfg["model"], seq_len=cfg["sequence"]["length"])
 
 
-def main(config_path: str = "configs/default.yaml", data_dir: str | None = None) -> None:
-    """Main training entry point."""
-    config = load_config(config_path)
 
-    model_cfg = config["model"]
-    train_cfg = config["training"]
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", default="configs/default.yaml")
+    args = parser.parse_args(argv)
+    cfg = load_config(args.config)
+    training = cfg["training"]
+    checkpoint_dir = Path(training["checkpoint_dir"])
 
-    # Find parquet files
-    if data_dir is None:
-        data_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
-    file_paths = [
-        os.path.join(data_dir, f)
-        for f in sorted(os.listdir(data_dir))
-        if f.endswith(".parquet")
-    ]
+    train_ds = CandleIndicatorDataset.from_config(cfg, "train")
+    val_ds = CandleIndicatorDataset.from_config(cfg, "val", train_ds.tokenizers)
+    save_tokenizers(train_ds.tokenizers, checkpoint_dir)
+    print(f"Train windows: {len(train_ds):,}, val windows: {len(val_ds):,}")
 
-    if not file_paths:
-        print(f"No parquet files found in {data_dir}")
-        sys.exit(1)
-
-    print(f"Found {len(file_paths)} parquet files")
-
-    # Create dataset
-    checkpoint_dir = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "checkpoints"
-    )
-    dataset = MoEDataset(
-        file_paths=file_paths,
-        seq_len=model_cfg["seq_len"],
-        horizon=train_cfg["horizon"],
-        threshold=train_cfg["threshold"],
-        train_fraction=train_cfg["train_split"],
-    )
-    dataset.save_tokenizers(checkpoint_dir)
-    print(f"Dataset size: {len(dataset)}")
-
-    # Split dataset
-    train_range, val_range, _ = dataset.split_ranges(train_cfg["val_split"])
-    train_dataset = Subset(dataset, train_range)
-    val_dataset = Subset(dataset, val_range)
-
-    train_loader = DataLoader(
-        train_dataset,
-        batch_size=train_cfg["batch_size"],
-        shuffle=True,
-        num_workers=0,
-    )
-    val_loader = DataLoader(
-        val_dataset,
-        batch_size=train_cfg["batch_size"],
-        shuffle=False,
-        num_workers=0,
-    )
-
-    print(f"Train: {len(train_dataset)}, Val: {len(val_dataset)}")
-
-    # Build model
-    model = MoETradingModel(
-        seq_len=model_cfg["seq_len"],
-        num_experts=model_cfg["num_experts"],
-        top_k=model_cfg["top_k"],
-        num_layers=model_cfg["num_layers"],
-        num_heads=model_cfg["num_heads"],
-        dim=model_cfg["dim"],
-        hidden_dim=model_cfg["hidden_dim"],
-        dropout=model_cfg["dropout"],
-        num_classes=model_cfg["num_classes"],
-    )
-
-    total_params = sum(p.numel() for p in model.parameters())
-    print(f"Model parameters: {total_params:,}")
-
-    # Train
-    trainer = Trainer(
-        model=model,
-        train_loader=train_loader,
-        val_loader=val_loader,
-        lr=train_cfg["lr"],
-        weight_decay=train_cfg["weight_decay"],
-        aux_loss_lambda=train_cfg["aux_loss_lambda"],
-        patience=train_cfg["patience"],
-        checkpoint_dir=checkpoint_dir,
-    )
-
-    trainer.train(epochs=train_cfg["epochs"])
+    model = build_model(cfg)
+    print(f"Model parameters: {sum(p.numel() for p in model.parameters()):,}")
+    Trainer(
+        model,
+        DataLoader(train_ds, batch_size=training["batch_size"], shuffle=True),
+        DataLoader(val_ds, batch_size=training["batch_size"]),
+        class_weights=compute_class_weights(train_ds.labels(), cfg["model"]["num_classes"]),
+        lr=training["lr"], weight_decay=training["weight_decay"],
+        aux_loss_lambda=training["aux_loss_lambda"], patience=training["patience"],
+        device=training["device"], checkpoint_dir=checkpoint_dir,
+    ).train(epochs=training["epochs"])
 
 
 if __name__ == "__main__":
-    config = sys.argv[1] if len(sys.argv) > 1 else "configs/default.yaml"
-    data = sys.argv[2] if len(sys.argv) > 2 else None
-    main(config_path=config, data_dir=data)
+    main()

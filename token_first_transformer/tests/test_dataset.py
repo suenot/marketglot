@@ -1,5 +1,7 @@
 import numpy as np
 import pytest
+from common.tests.candles import shrink_config
+from common.config import REPO_ROOT, load_config
 import pyarrow as pa
 import pyarrow.parquet as pq
 from token_first_transformer.dataset.klines_dataset import (KlinesDataset, fit_tokenizers, make_split,
@@ -122,3 +124,12 @@ def test_frozen_tokenizers_survive_checkpoint(sample_parquet, tmp_path):
                          tokenizers=restored)
     for actual, expected in zip(test[0][:3], train[0][:3]):
         np.testing.assert_array_equal(actual, expected)
+
+
+def test_from_config_reads_the_months_of_the_split(tmp_path):
+    config, _ = shrink_config(REPO_ROOT / "token_first_transformer/configs/default.yaml", tmp_path, {})
+    cfg = load_config(config)
+    train = KlinesDataset.from_config(cfg, "train")
+    val = KlinesDataset.from_config(cfg, "val", train.tokenizers)
+    assert [path.stem for path in val.file_paths] == ["2025-02"]
+    assert val.tokenizers == train.tokenizers

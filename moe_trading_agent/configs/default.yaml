@@ -1,5 +1,22 @@
+data:
+  symbol: BTCUSDT
+  train_months: ["2023-02", "2025-06"]
+  val_months: ["2025-07", "2025-10"]
+  test_months: ["2025-11", "2026-02"]
+
+sequence:
+  length: 128
+  target_horizon: 60
+  target_threshold: 0.0015
+
+tokenizer:
+  delta:
+    range_pct: 3.0
+    step_pct: 0.05
+  bucket:
+    n_bins: 8
+
 model:
-  seq_len: 128
   num_experts: 8
   top_k: 2
   num_layers: 4
@@ -16,7 +33,11 @@ training:
   aux_loss_lambda: 0.01
   epochs: 50
   patience: 3
-  horizon: 60
-  threshold: 0.0015
-  train_split: 0.8
-  val_split: 0.1
+  device: auto
+  checkpoint_dir: checkpoints
+
+backtest:
+  commission: 0.0004
+  stop_loss: -0.005
+  take_profit: 0.01
+  max_hold: 60

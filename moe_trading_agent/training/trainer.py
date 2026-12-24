@@ -5,7 +5,7 @@ from pathlib import Path
 import torch
 import torch.nn as nn
 from sklearn.metrics import f1_score
-from torch.utils.data import DataLoader, Subset
+from torch.utils.data import DataLoader
 
 from common.device import pick_device
 from moe_trading_agent.models.moe_model import MoETradingModel
@@ -19,14 +19,15 @@ class Trainer:
         model: MoETradingModel,
         train_loader: DataLoader,
         val_loader: DataLoader,
-        device: torch.device | None = None,
+        device: str = "auto",
+        class_weights: list[float] | None = None,
         lr: float = 3e-4,
         weight_decay: float = 0.01,
         aux_loss_lambda: float = 0.01,
         patience: int = 3,
-        checkpoint_dir: str = "checkpoints",
+        checkpoint_dir: str | Path = "checkpoints",
     ) -> None:
-        self.device = torch.device(device or pick_device())
+        self.device = torch.device(pick_device(device))
         self.model = model.to(self.device)
         self.train_loader = train_loader
         self.val_loader = val_loader
@@ -35,9 +36,8 @@ class Trainer:
         self.checkpoint_dir = Path(checkpoint_dir)
         self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
 
-        # Compute class weights from training data
-        self.class_weights = self._compute_class_weights().to(self.device)
-        self.criterion = nn.CrossEntropyLoss(weight=self.class_weights)
+        weight = torch.tensor(class_weights, dtype=torch.float32, device=self.device) if class_weights else None
+        self.criterion = nn.CrossEntropyLoss(weight=weight)
 
         self.optimizer = torch.optim.AdamW(
             model.parameters(), lr=lr, weight_decay=weight_decay
@@ -45,18 +45,6 @@ class Trainer:
 
         self.best_val_f1 = 0.0
         self.patience_counter = 0
-
-    def _compute_class_weights(self) -> torch.Tensor:
-        """Compute inverse frequency class weights from training data."""
-        counts = torch.zeros(3)
-        for batch in self.train_loader:
-            labels = batch[-1]  # Last element is label
-            for c in range(3):
-                counts[c] += (labels == c).sum().item()
-        # Inverse frequency weighting
-        weights = 1.0 / (counts + 1e-6)
-        weights = weights / weights.sum() * 3  # Normalize
-        return weights.float()
 
     def _train_epoch(self) -> float:
         """Train one epoch, return average loss."""
@@ -128,7 +116,7 @@ class Trainer:
             lr_scheduler = None
 
         print(f"Training on device: {self.device}")
-        print(f"Class weights: {self.class_weights}")
+        print(f"Class weights: {self.criterion.weight}")
 
         for epoch in range(1, epochs + 1):
             train_loss = self._train_epoch()
@@ -165,11 +153,5 @@ class Trainer:
             "epoch": epoch,
             "model_state_dict": self.model.state_dict(),
             "optimizer_state_dict": self.optimizer.state_dict(),
-            "val_f1": val_f1,
+            "val_f1": float(val_f1),
         }, path)
-
-    def load_checkpoint(self, path: str | Path) -> None:
-        """Load model from checkpoint."""
-        checkpoint = torch.load(path, map_location=self.device, weights_only=False)
-        self.model.load_state_dict(checkpoint["model_state_dict"])
-        print(f"Loaded checkpoint from epoch {checkpoint['epoch']} with F1 {checkpoint['val_f1']:.4f}")
