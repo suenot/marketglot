@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from baselines.features import build_features, direction_target, volatility_target
+from baselines.features import build_features, direction_target, traded_until_exit, volatility_target
 
 MINUTE = 60_000_000
 
@@ -65,3 +65,14 @@ def test_volatility_counts_only_the_minutes_after_the_signal():
     assert (target[5:10] > calm).all()
     assert target[4] == calm and target[10] == calm
     assert np.isnan(target[15:]).all()
+
+
+def test_a_label_that_touches_a_candle_without_trades_is_not_usable():
+    data = candles(20)
+    data.loc[10, "volume"] = 0.0
+
+    usable = traded_until_exit(data, horizon=5)
+
+    # row 4 enters at the open of row 5 and leaves at the open of row 10
+    assert usable[:4].all() and usable[11:].all()
+    assert not usable[4:11].any()

@@ -21,7 +21,7 @@ from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from baselines.features import DAY, build_features, direction_target, volatility_target
+from baselines.features import DAY, build_features, direction_target, traded_until_exit, volatility_target
 from baselines.order_flow import build_flow_features, load_flow
 from common.backtest import BacktestEngine
 from common.config import data_root
@@ -95,7 +95,8 @@ def predict(candles: pd.DataFrame, features: pd.DataFrame, folds: list[Fold], *,
             direction: Models, volatility: Models) -> pd.DataFrame:
     """Out-of-sample forecasts of every model, one row per test signal."""
     returns, log_volatility = direction_target(candles, horizon), volatility_target(candles, horizon)
-    usable = np.isfinite(features).all(axis=1).to_numpy() & np.isfinite(returns) & np.isfinite(log_volatility)
+    usable = (np.isfinite(features).all(axis=1).to_numpy() & np.isfinite(returns) & np.isfinite(log_volatility)
+              & traded_until_exit(candles, horizon))
     parts = []
     for fold in folds:
         train, test = fold.train[usable[fold.train]], fold.test[usable[fold.test]]
