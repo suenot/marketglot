@@ -80,6 +80,33 @@ def test_a_changed_result_of_the_same_configuration_is_another_trial(tmp_path):
     assert [row["result"]["sharpe"] for row in lines(ledger)] == [0.01, 0.02, None]
 
 
+def test_one_more_trade_is_another_result(tmp_path):
+    ledger = tmp_path / "trials.jsonl"
+    trial = direction(0.01, gate_bps=8)
+    record(ledger, [trial | {"result": trial["result"] | {"trades": 16165}}])
+    record(ledger, [trial | {"result": trial["result"] | {"trades": 16166}}])
+
+    assert [row["result"]["trades"] for row in lines(ledger)] == [16165, 16166]
+
+
+def test_a_zero_and_a_rounding_error_are_the_same_result(tmp_path):
+    ledger = tmp_path / "trials.jsonl"
+    record(ledger, [direction(0.0, gate_bps=8)])
+    record(ledger, [direction(1e-17, gate_bps=8)])
+
+    assert len(lines(ledger)) == 1
+
+
+def test_the_same_trial_twice_counts_once(tmp_path):
+    ledger = tmp_path / "trials.jsonl"
+    record(ledger, [direction(0.01, gate_bps=8), direction(0.01, gate_bps=8)])
+    assert len(lines(ledger)) == 1
+
+    # two branches or two runs at once can each add the same line
+    ledger.write_text(ledger.read_text() * 2)
+    assert best_trial(ledger)["trials"] == 1
+
+
 def test_the_same_numbers_of_another_kind_are_another_trial(tmp_path):
     ledger = tmp_path / "trials.jsonl"
     trial = direction(0.01, gate_bps=8)

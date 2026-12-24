@@ -31,7 +31,7 @@ from baselines.features import DAY, build_features, direction_target, traded_unt
 from baselines.order_flow import build_flow_features, load_flow
 from common.backtest import BacktestEngine
 from common.config import data_root
-from common.trials import best_trial, daily_statistics, record
+from common.trials import best_trial, daily_statistics, read, record
 
 # Months from here on are the untouched holdout: opened once, after the rules are frozen.
 HOLDOUT_START = "2026-03"
@@ -166,7 +166,7 @@ def money_report(candles: pd.DataFrame, result: pd.DataFrame, names: list[str], 
     """One position at a time, held for the horizon; a gate skips forecasts below that many bps."""
     rows = result["row"].to_numpy()
     first, last = rows[0], rows[-1] + horizon + 2
-    first_day, last_day = rows[0] // DAY, rows[-1] // DAY
+    first_day, last_day = rows[0] // DAY, (last - 1) // DAY
     closes, opens = (candles[name].to_numpy(float)[first:last] for name in ("close", "open"))
     report = {}
     for name in names:
@@ -252,6 +252,9 @@ def main() -> None:
     parser.add_argument("--out", type=Path, help="write the report as JSON")
     parser.add_argument("--ledger", type=Path, default=LEDGER, help="trial ledger to append to (default: %(default)s)")
     args = parser.parse_args()
+    if args.out and args.out.resolve() == args.ledger.resolve():
+        parser.error("--out would replace the ledger")
+    read(args.ledger)  # a broken ledger has to stop the run now, not after the work
 
     data = data_root() / args.symbol
     candles = load_candles(data / "klines_1m", args.last)
