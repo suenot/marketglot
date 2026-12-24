@@ -114,6 +114,18 @@ def test_the_pipeline_finds_a_planted_signal_and_nothing_in_noise(strength, foun
         assert paid == pytest.approx(8, abs=0.1)
 
 
+def test_signals_around_candles_without_trades_are_left_out():
+    data = planted(0.0)
+    folds = make_folds(data["ts_us"].to_numpy(), "2024-03", "2024-03", horizon=60, train_days=40, step=20, months=1)
+    hole = int(folds[0].test[100])
+    data.loc[hole: hole + 10, "volume"] = 0.0
+
+    rows = predict(data, build_features(data), folds, horizon=60, direction={}, volatility={})["row"].to_numpy()
+
+    assert not ((rows >= hole - 61) & (rows <= hole + 10)).any()
+    assert {hole - 80, hole + 20} <= set(rows)
+
+
 def write_months(folder, data: pd.DataFrame) -> None:
     for name, part in data.groupby(pd.to_datetime(data["ts_us"], unit="us").dt.strftime("%Y-%m")):
         write_month(folder, name, part)

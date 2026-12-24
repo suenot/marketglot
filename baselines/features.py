@@ -47,6 +47,18 @@ def build_features(candles: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(features).astype(np.float32)
 
 
+def traded_until_exit(candles: pd.DataFrame, horizon: int) -> np.ndarray:
+    """True where every candle from the signal to the exit of its trade has trades.
+
+    The Binance archive repeats the last price with zero volume for some minutes, also when the
+    market moved (75 minutes on 2024-10-28). A label there is wrong, and order flow would know
+    the price before the candles do.
+    """
+    empty = np.r_[0, np.cumsum(candles["volume"].to_numpy() == 0)]
+    after_exit = np.minimum(np.arange(len(candles)) + horizon + 2, len(candles))
+    return empty[after_exit] == empty[:-1]
+
+
 def direction_target(candles: pd.DataFrame, horizon: int) -> np.ndarray:
     """Return of a trade opened at the next open and closed ``horizon`` minutes later."""
     opens = candles["open"].to_numpy(float)
