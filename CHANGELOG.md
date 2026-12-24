@@ -4,6 +4,17 @@ All notable changes to the marketglot research projects are recorded here.
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-24
+
+### Added
+
+- `baselines/`: LightGBM and linear models on candles, tested walk-forward over 2024-03 to 2026-02
+  with `python -m baselines.walk_forward`. No direction edge after costs: under 1 bp per signal
+  against 8 to 18 bps for a round trip. The volatility of the next hour is predictable, R² 0.76
+  against 0.70 for HAR.
+- The baselines refuse candles from 2026-03 on. These months stay unseen until the rules of a
+  strategy are frozen.
+
 ## 0.5.0 - 2026-12-24
 
 ### Added
