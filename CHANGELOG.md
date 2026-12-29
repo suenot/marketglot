@@ -4,6 +4,16 @@ All notable changes to the marketglot research projects are recorded here.
 
 ## Unreleased
 
+## 0.10.0 - 2026-12-29
+
+### Changed
+
+- The seven task notebooks install the `marketglot` package from this repository and import it, instead of carrying copies of its code (#15, #25, thanks @KasenDing). A fix in the package now reaches the notebooks.
+
+### Removed
+
+- The notebook builders `tasks/_build_*.py`: the notebooks are edited directly.
+
 ## 0.9.0 - 2026-12-24
 
 Step 2 of the roadmap: every tested configuration is now on record, and the best one is corrected for the number of tries.
