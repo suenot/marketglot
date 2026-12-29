@@ -187,13 +187,11 @@ device **MPS / CUDA / CPU** (auto), float32, parquet inputs.
 
 ### Notebooks
 
-Self-contained notebooks (code inlined, synthetic-data fallback) are provided for
-the token/indicator/fusion/MoE projects and can be run on **Google Colab** or
-**Kaggle** with zero local setup. Rebuild them from source with:
-
-```bash
-python3 tasks/_build_all_notebooks.py
-```
+Ready-to-run notebooks (with synthetic-data fallback) are provided for
+the token/indicator/fusion/MoE/orderbook projects and can be run on
+**Google Colab** or **Kaggle** with zero local setup. Each notebook installs
+`marketglot` from GitHub in its first cell and imports the package directly
+(`%pip install -q "git+https://github.com/suenot/marketglot.git"`).
 
 See [`docs/colab.md`](docs/colab.md) and [`kaggle_notebooks/`](kaggle_notebooks/).
 

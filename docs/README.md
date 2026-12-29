@@ -8,7 +8,7 @@
 |--------|------------|
 | [Карта репозитория](repository.md) | Структура каталогов, связи между проектами |
 | [Источники данных](data_sources.md) | Klines локально, L2 ордербук через warehouse API / CryptoHFTData |
-| [Colab-ноутбуки](colab.md) | Пути к `.ipynb`, среда, Google Drive, артефакты, пересборка |
+| [Colab- и Kaggle-ноутбуки](colab.md) | Пути к `.ipynb`, среда, Google Drive, артефакты, смоук-проверка |
 | [Порядок запуска экспериментов](training_workflow.md) | Рекомендуемая последовательность и что сравнивать |
 | [Обзор проектов](../projects.md) | Краткое описание всех 9 направлений (в корне) |
 | [План развития](../projects.md#roadmap) | Что продолжаем, что заморожено и при каком условии вернется |
@@ -23,14 +23,14 @@
 
 ## Быстрые ссылки
 
-- **Пять self-contained Colab-ноутбуков** (код внутри, без `pip install` локальных пакетов):
+- **Colab- и Kaggle-ноутбуки** (ставят `marketglot` из GitHub через `%pip install` и импортируют пакет напрямую):
   - `token_first_transformer/token_first_transformer.ipynb`
   - `indicator_tokenizer/indicator_tokenizer.ipynb`
   - `late_fusion_agent/late_fusion_agent.ipynb`
   - `multimodal_encoder/multimodal_encoder.ipynb`
   - `moe_trading_agent/moe_trading_agent.ipynb`
-
-- **Пересборка ноутбуков** из исходников: `python3 tasks/_build_all_notebooks.py` и `python3 tasks/_build_colab_notebook.py` (только `token_first_transformer`).
+  - `kaggle_notebooks/late_fusion_agent/late_fusion_agent.ipynb`
+  - `kaggle_notebooks/orderbook_encoder/orderbook_encoder.ipynb`
 
 - **Смоук-тесты**:
 

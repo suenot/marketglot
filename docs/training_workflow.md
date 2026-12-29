@@ -24,11 +24,11 @@
 |------------------|----------------|------------------|
 | indicator_tokenizer | гистограммы токенов, `vocab_sizes` | — (не классификация) |
 | token_first_transformer | `backtest.json` + `test_metrics.json` | — baseline |
-| late_fusion_agent | `test_metrics.json` | token_first |
-| multimodal_encoder | `test_metrics.json` | late_fusion, token_first |
-| moe_trading_agent | `test_metrics.json` | multimodal, token_first |
+| late_fusion_agent | `backtest.json` + `test_metrics.json` | token_first |
+| multimodal_encoder | `backtest.json` + `test_metrics.json` | late_fusion, token_first |
+| moe_trading_agent | `backtest.json` + `test_metrics.json` | multimodal, token_first |
 
-Прямой финансовой метрики в `backtest` есть только у **token_first**; остальные — классификация на тесте. Для единообразия смотрите `macro avg` / `f1` в `test_metrics.json` у всех `run_*`.
+Для единообразия сравнивайте `macro avg` / `f1` в `test_metrics.json` и метрики `backtest.json` у всех `run_*`.
 
 ## Быстрый пример агрегации (в Colab)
 
