@@ -4,6 +4,12 @@ All notable changes to the marketglot research projects are recorded here.
 
 ## Unreleased
 
+## 0.10.1 - 2026-12-30
+
+### Fixed
+
+- `Trainer` saves checkpoints on Windows: the temporary file is closed before it replaces the old checkpoint (#26, thanks @KasenDing).
+
 ## 0.10.0 - 2026-12-29
 
 ### Changed
