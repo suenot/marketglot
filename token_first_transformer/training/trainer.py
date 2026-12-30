@@ -235,15 +235,16 @@ class Trainer:
             "rng": self._capture_rng(),
         }
         # A power loss must leave either the previous complete checkpoint or this one.
-        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{name}.", delete=False) as tmp:
-            tmp_path = Path(tmp.name)
-            try:
+        fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{name}.")
+        tmp_path = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "wb") as tmp:
                 torch.save(state, tmp)
                 tmp.flush()
                 os.fsync(tmp.fileno())
-                os.replace(tmp_path, path)
-            finally:
-                tmp_path.unlink(missing_ok=True)
+            os.replace(tmp_path, path)
+        finally:
+            tmp_path.unlink(missing_ok=True)
 
     def _load_checkpoint(self, path: Path) -> None:
         state = torch.load(path, map_location="cpu", weights_only=True)

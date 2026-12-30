@@ -1,3 +1,4 @@
+import os
 import random
 
 import numpy as np
@@ -143,3 +144,97 @@ def test_mid_epoch_resume_matches_uninterrupted_training(tmp_path):
     assert resumed.train() == full_metrics
     for key, expected in final.items():
         torch.testing.assert_close(resumed_model.state_dict()[key], expected, rtol=0, atol=0)
+
+
+def test_save_checkpoint_closes_temp_file_before_replace(tmp_path, monkeypatch):
+    trainer = Trainer(
+        model=_make_model(),
+        train_loader=_make_dataloader(n=8),
+        val_loader=_make_dataloader(n=8),
+        epochs=1,
+        lr=1e-3,
+        device="cpu",
+        checkpoint_dir=tmp_path,
+    )
+    handles = []
+    real_save = torch.save
+    real_replace = os.replace
+
+    def tracking_save(obj, f, *args, **kwargs):
+        handles.append(f)
+        return real_save(obj, f, *args, **kwargs)
+
+    def checking_replace(src, dst):
+        assert handles and handles[-1].closed
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(torch, "save", tracking_save)
+    monkeypatch.setattr(os, "replace", checking_replace)
+
+    trainer._save_checkpoint("latest.pt", epoch=1)
+    trainer._save_checkpoint("latest.pt", epoch=2)
+
+    assert len(handles) == 2
+    assert [p.name for p in tmp_path.iterdir()] == ["latest.pt"]
+    loaded = torch.load(tmp_path / "latest.pt", map_location="cpu", weights_only=True)
+    assert loaded["epoch"] == 2
+
+
+def test_save_checkpoint_cleans_temp_file_on_write_error(tmp_path, monkeypatch):
+    trainer = Trainer(
+        model=_make_model(),
+        train_loader=_make_dataloader(n=8),
+        val_loader=_make_dataloader(n=8),
+        epochs=1,
+        lr=1e-3,
+        device="cpu",
+        checkpoint_dir=tmp_path,
+    )
+    trainer._save_checkpoint("latest.pt", epoch=1)
+
+    handles = []
+    real_unlink = os.unlink
+
+    def failing_save(obj, f, *args, **kwargs):
+        handles.append(f)
+        raise OSError("disk full")
+
+    def checking_unlink(p):
+        assert handles and handles[-1].closed
+        return real_unlink(p)
+
+    monkeypatch.setattr(torch, "save", failing_save)
+    monkeypatch.setattr(os, "unlink", checking_unlink)
+
+    with pytest.raises(OSError, match="disk full"):
+        trainer._save_checkpoint("latest.pt", epoch=2)
+
+    assert handles and handles[-1].closed
+    assert [p.name for p in tmp_path.iterdir()] == ["latest.pt"]
+    loaded = torch.load(tmp_path / "latest.pt", map_location="cpu", weights_only=True)
+    assert loaded["epoch"] == 1
+
+
+def test_save_checkpoint_cleans_temp_file_on_replace_error(tmp_path, monkeypatch):
+    trainer = Trainer(
+        model=_make_model(),
+        train_loader=_make_dataloader(n=8),
+        val_loader=_make_dataloader(n=8),
+        epochs=1,
+        lr=1e-3,
+        device="cpu",
+        checkpoint_dir=tmp_path,
+    )
+    trainer._save_checkpoint("latest.pt", epoch=1)
+
+    def failing_replace(src, dst):
+        raise PermissionError("replace failed")
+
+    monkeypatch.setattr(os, "replace", failing_replace)
+
+    with pytest.raises(PermissionError, match="replace failed"):
+        trainer._save_checkpoint("latest.pt", epoch=2)
+
+    assert [p.name for p in tmp_path.iterdir()] == ["latest.pt"]
+    loaded = torch.load(tmp_path / "latest.pt", map_location="cpu", weights_only=True)
+    assert loaded["epoch"] == 1
